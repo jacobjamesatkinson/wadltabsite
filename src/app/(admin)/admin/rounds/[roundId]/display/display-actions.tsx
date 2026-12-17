@@ -67,24 +67,26 @@ export function DisplayActions({
   }
 
   return (
-    <div className="space-y-3 border p-5">
-      <p className="text-sm text-muted-foreground">
-        Releasing makes the draw visible to teams, coordinators and adjudicators.
-      </p>
-      {blockers.length > 0 ? (
-        <ul className="list-inside list-disc text-sm text-destructive">
-          {blockers.map((b) => (
-            <li key={b}>{b}</li>
-          ))}
-        </ul>
-      ) : null}
-      <Button
-        type="primary"
-        disabled={pending || blockers.length > 0}
-        onClick={() => run("Draw released", () => releaseDraw(roundId))}
-      >
-        {pending ? "Releasing…" : "Release draw"}
-      </Button>
-    </div>
+    <Card>
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Releasing makes the draw visible to teams, coordinators and adjudicators.
+        </p>
+        {blockers.length > 0 ? (
+          <ul className="list-inside list-disc text-sm text-destructive">
+            {blockers.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        ) : null}
+        <Button
+          type="primary"
+          disabled={pending || blockers.length > 0}
+          onClick={() => run("Draw released", () => releaseDraw(roundId))}
+        >
+          {pending ? "Releasing…" : "Release draw"}
+        </Button>
+      </div>
+    </Card>
   );
 }

@@ -16,7 +16,7 @@ export async function SiteTopBar() {
   return (
     <header className="sticky top-0 z-50 border-b bg-background">
       <div className="flex h-14 w-full items-center justify-between gap-4 px-4 sm:px-6">
-        <Link href="/" className="inline-flex items-center gap-3">
+        <Link href="/" className="inline-flex items-center gap-3 no-underline!">
           <Image
             src="/wadl-logo.png"
             alt="Western Australian Debating League"

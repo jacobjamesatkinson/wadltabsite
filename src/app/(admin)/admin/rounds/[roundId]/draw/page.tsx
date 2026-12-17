@@ -96,7 +96,7 @@ async function CreateDrawView({ roundId, roundName }: { roundId: string; roundNa
         description="Check the inputs below, choose how the draw should be generated, then create it. Teams are only ever paired with teams at the same venue, timeslot and division."
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="space-y-4">
           <h2 className="text-sm font-semibold">Inputs</h2>
           <StatStrip
@@ -269,7 +269,7 @@ function ExistingDrawView({ view }: { view: DrawView }) {
 
       {view.version?.report ? <DrawStatsStrip report={view.version.report} /> : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-6">
           {view.groups.map((group) => (
             <section key={group.key} className="space-y-2">

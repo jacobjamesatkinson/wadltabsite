@@ -213,7 +213,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
   return (
     <div
       className={cn(
-        "grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]",
+        "grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_260px]",
         pending && "pointer-events-none opacity-70"
       )}
     >
@@ -241,8 +241,8 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
               </h2>
 
               <div className="overflow-x-auto rounded-lg border">
-                <div className="min-w-[820px]">
-                  <div className="grid grid-cols-[96px_56px_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,140px)_40px] items-center gap-2 border-b bg-muted/40 px-2 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <div className="min-w-[640px]">
+                  <div className="grid grid-cols-[84px_40px_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,100px)_32px] items-center gap-2 border-b bg-muted/40 px-2 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                     <span>Room</span>
                     <span className="text-right">Brkt</span>
                     <span>Affirmative</span>
@@ -256,7 +256,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                     return (
                       <div
                         key={d.id}
-                        className="grid grid-cols-[96px_56px_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,140px)_40px] items-center gap-2 border-b px-2 py-1.5 last:border-b-0"
+                        className="grid grid-cols-[84px_40px_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,100px)_32px] items-center gap-2 border-b px-2 py-1.5 last:border-b-0"
                       >
                         <Select
                           size="small"

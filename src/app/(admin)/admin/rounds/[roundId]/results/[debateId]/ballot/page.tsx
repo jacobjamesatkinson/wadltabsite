@@ -1,3 +1,4 @@
+import { Alert } from "@/components/antd";
 import { LinkButton } from "@/components/link-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -41,10 +42,16 @@ export default async function AdminBallotPage({
       ) : (
         <>
           {debate.current?.status === "accepted" ? (
-            <p className="border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              A confirmed ballot already exists (v{debate.current.version}). Saving a new ballot
-              creates a new version; confirming it replaces the current result.
-            </p>
+            <Alert
+              type="warning"
+              showIcon
+              title={
+                <>
+                  A confirmed ballot already exists (v{debate.current.version}). Saving a new ballot
+                  creates a new version; confirming it replaces the current result.
+                </>
+              }
+            />
           ) : null}
           <BallotForm
             debateId={debate.id}

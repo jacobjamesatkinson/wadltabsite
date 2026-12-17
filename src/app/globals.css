@@ -25,3 +25,11 @@
     @apply bg-background font-sans text-foreground antialiased;
   }
 }
+
+@layer components {
+  /* Links are underlined, except where a button or menu already marks them. */
+  .ant-btn:not(.ant-btn-link),
+  .ant-menu a {
+    text-decoration: none;
+  }
+}

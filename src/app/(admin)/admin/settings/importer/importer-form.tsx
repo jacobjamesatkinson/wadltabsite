@@ -39,7 +39,9 @@ export function ImporterForm() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <label htmlFor="import-kind">Import type</label>
+        <label htmlFor="import-kind" className="block">
+          Import type
+        </label>
         <Select
           id="import-kind"
           className="w-full max-w-md"

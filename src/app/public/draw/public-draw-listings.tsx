@@ -99,7 +99,7 @@ export function PublicDrawListings({
   }, [activeRound]);
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
       <RoundNav
         label="Draws by round"
         emptyText="No published draws yet"

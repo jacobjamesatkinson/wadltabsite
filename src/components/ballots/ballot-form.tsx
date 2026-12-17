@@ -250,7 +250,7 @@ function SidePanel({
   label: string;
   team: BallotTeam;
   speeches: SpeechInput[];
-  onChange: (next: SpeechInput[]) => void;
+  onChange: React.Dispatch<React.SetStateAction<SpeechInput[]>>;
   scores: ScoreConfig;
   total: number;
   winner: boolean;
@@ -264,7 +264,8 @@ function SidePanel({
   }, [team.speakers]);
 
   const update = (i: number, patch: Partial<SpeechInput>) =>
-    onChange(speeches.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
+    // From the latest rows: adding a speaker finishes after more scores may have been typed.
+    onChange((rows) => rows.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
 
   const usedSpeakers = speeches.map((s) => s.speakerId);
 

@@ -65,7 +65,7 @@ export default async function HaDrawPage({
   const total = data ? data.venues.reduce((sum, v) => sum + v.cells.length, 0) : 0;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
       <RoundNav
         label="Draw by round"
         emptyText="No rounds yet"

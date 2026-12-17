@@ -87,7 +87,9 @@ export function DivisionsManager({
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="new-division-color">Chip colour</label>
+            <label htmlFor="new-division-color" className="block">
+              Chip colour
+            </label>
             <Input
               id="new-division-color"
               type="color"

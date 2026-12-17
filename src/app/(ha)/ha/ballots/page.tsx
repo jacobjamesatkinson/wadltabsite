@@ -90,7 +90,7 @@ export default async function HaBallotsPage({
   const confirmed = rows.filter((r) => r.status === "confirmed").length;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
       <RoundNav
         label="Ballots by round"
         emptyText="No rounds yet"

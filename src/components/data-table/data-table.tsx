@@ -1,7 +1,7 @@
 "use client";
 
 import { FlexRender, type ReactTable, type Row, type RowData } from "@tanstack/react-table";
-import { Pagination, Table, type TableProps } from "antd";
+import { Grid, Pagination, Table, type TableProps } from "antd";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { getVisibleSelectedRows } from "@/lib/data-table-utils";
 
@@ -31,6 +31,7 @@ export function DataTable<TData extends RowData>({
   children?: React.ReactNode;
   "aria-label": string;
 }) {
+  const { md } = Grid.useBreakpoint();
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {children}
@@ -57,6 +58,8 @@ export function DataTable<TData extends RowData>({
               return {
                 key: column.id,
                 title: <FlexRender header={header} />,
+                // Keep row buttons in view while a wide table scrolls; phones are too narrow for it.
+                fixed: md && column.id === "actions" ? "end" : undefined,
                 // `multiple` keeps existing sorts when another header is clicked.
                 sorter: column.getCanSort() ? { multiple: 1 } : undefined,
                 sortOrder: sort ? (sort.desc ? "descend" : "ascend") : null,

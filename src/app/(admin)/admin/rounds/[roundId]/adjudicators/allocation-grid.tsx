@@ -207,6 +207,14 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
         <span className="inline-flex items-center gap-1.5">
           <span className="size-3 border border-amber-400 bg-amber-50" /> Own school
         </span>
+        {picked ? (
+          <span className="text-sm font-medium text-foreground">
+            Placing {picked.name}
+            <Button type="link" size="small" onClick={() => setPickedId(null)}>
+              Cancel
+            </Button>
+          </span>
+        ) : null}
         <div className="ml-auto flex flex-wrap gap-2">
           <Button size="small" disabled={undoStack.length === 0} onClick={undo}>
             <UndoOutlined /> Undo
@@ -251,17 +259,9 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
       <p className="text-sm text-muted-foreground">
         Pick an adjudicator from the list, or click one already placed, then choose a room. Anyone
         already in a timeslot is locked out of it.
-        {picked ? (
-          <span className="ml-2 font-medium text-foreground">
-            Placing {picked.name}
-            <Button type="link" size="small" onClick={() => setPickedId(null)}>
-              Cancel
-            </Button>
-          </span>
-        ) : null}
       </p>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full border-collapse text-sm">
             <thead>
