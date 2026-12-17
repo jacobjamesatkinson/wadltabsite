@@ -37,9 +37,10 @@ cat backup.sql | docker compose exec -T postgres psql -U wadl wadl_tab
 
 ## Azure
 
-npm is the only package manager (`package-lock.json`). Azure's Oryx builder and the Dockerfile both use it.
+Production is deployed from source, not Docker. npm is the only package manager (`package-lock.json`).
+Build with `npm run build` and start with `npm start`, which listens on the `PORT` Azure provides.
 
-1. Set the environment variables above in the app's settings
+1. Set the environment variables above in the app's settings. Don't set `NODE_ENV=production` there if Azure runs the build: npm would skip the dev dependencies the build needs
 2. Run `npm run db:migrate` with the production `DATABASE_URL` before releasing code that adds a migration
 3. Deploy, then check `/login`, `/`, and that an admin change writes an audit row
 
