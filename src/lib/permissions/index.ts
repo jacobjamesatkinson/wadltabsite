@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { institutionMemberships, userRoles } from "@/db/schema";
 import type { AuthContext, Permission, RoleAssignment } from "./types";
@@ -170,5 +170,3 @@ export function homePathFor(ctx: AuthContext): string | null {
       return null;
   }
 }
-
-export { and, eq };

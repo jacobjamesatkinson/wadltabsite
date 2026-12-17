@@ -4,7 +4,7 @@ config({ path: ".env" });
 import { eq } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { db, ensureDbReady } from "../src/db";
-import { account, user } from "../src/db/schema";
+import { account } from "../src/db/schema";
 
 async function main() {
   await ensureDbReady();

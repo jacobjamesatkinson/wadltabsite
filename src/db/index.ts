@@ -42,6 +42,8 @@ function clearStalePgliteLock(dataDir: string) {
   }
 }
 
+// Opened lazily, never from instrumentation.ts: concurrent opens of one data
+// directory crash PGlite with a WASM "Aborted()".
 function ensurePgliteClient() {
   if (globalFor.wadlPglite) return globalFor.wadlPglite;
 

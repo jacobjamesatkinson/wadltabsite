@@ -59,15 +59,6 @@ export async function ensureSiteCompetition(): Promise<SiteCompetition> {
   throw new Error("Failed to create site competition");
 }
 
-/** @deprecated Prefer ensureSiteCompetition — always returns the site competition. */
-export async function getSiteCompetition() {
-  return ensureSiteCompetition();
-}
-
-export async function requireSiteCompetition() {
-  return ensureSiteCompetition();
-}
-
 export async function getSiteRounds() {
   const competition = await ensureSiteCompetition();
   return db

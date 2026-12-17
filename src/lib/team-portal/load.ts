@@ -19,7 +19,7 @@ import {
 } from "@/db/schema";
 import { formatTeamDisplayName } from "@/lib/teams/display-name";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
-import { isRosterDay, rosterDayDate, formatDisplayDate, formatLocalDate } from "@/lib/roster/dates";
+import { formatDisplayDate, formatLocalDate, venueDebateDate } from "@/lib/roster/dates";
 import { hashToken } from "@/lib/tokens";
 
 export type TeamPortalContext = {
@@ -65,18 +65,6 @@ export const loadTeamPortal = cache(
     };
   }
 );
-
-function asLocalNoon(value: Date): Date {
-  return new Date(
-    value.getFullYear(),
-    value.getMonth(),
-    value.getDate(),
-    12,
-    0,
-    0,
-    0
-  );
-}
 
 export type TeamPortalDrawRow = {
   id: string;
@@ -157,13 +145,7 @@ export async function loadTeamPortalDraw(teamId: string): Promise<TeamPortalDraw
           ? (d.negativeTeamName ?? "—")
           : (d.affirmativeTeamName ?? "—");
 
-      let debateDate: Date | null = round?.date ?? null;
-      const rosterDay = venueRow?.rosterDay ?? null;
-      if (round?.date && rosterDay && isRosterDay(rosterDay)) {
-        debateDate = rosterDayDate(asLocalNoon(round.date), rosterDay);
-      } else if (round?.date) {
-        debateDate = asLocalNoon(round.date);
-      }
+      const debateDate = venueDebateDate(round?.date, venueRow?.rosterDay);
 
       return {
         id: d.id,

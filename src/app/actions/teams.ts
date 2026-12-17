@@ -113,27 +113,6 @@ export async function updateTeam(id: string, input: z.infer<typeof teamSchema>) 
   revalidatePath("/");
 }
 
-export async function deleteTeam(id: string) {
-  const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
-
-  const team = await db.query.teams.findFirst({
-    where: (t, { eq: e }) => e(t.id, id),
-  });
-  if (!team) throw new Error("NOT_FOUND");
-
-  assertTeamAccess(ctx, team.institutionId);
-  await purgeTeam(id);
-  await writeAudit({
-    actorId: ctx.userId,
-    action: "team.delete",
-    entityType: "team",
-    entityId: id,
-  });
-  revalidatePath("/admin/teams");
-  revalidatePath("/coordinator/teams");
-}
-
 async function purgeTeam(id: string) {
   await db
     .update(ballots)
@@ -420,14 +399,6 @@ export async function regenerateTeamAccessLink(
   };
 }
 
-/** @deprecated Prefer getOrCreateTeamAccessLink / regenerateTeamAccessLink */
-export async function createTeamAccessLink(
-  teamId: string,
-  canEditSpeakers: boolean
-): Promise<{ url: string; rawToken: string }> {
-  return regenerateTeamAccessLink(teamId, canEditSpeakers);
-}
-
 function revalidateTeamPortal(rawToken: string, teamId: string) {
   revalidatePath(`/team/${rawToken}`);
   revalidatePath(`/team/${rawToken}/draw`);
@@ -527,11 +498,6 @@ export async function studentRemoveOrRequestSpeakerDeletion(
   });
   revalidateTeamPortal(rawToken, token.teamId);
   return { mode: "requested" };
-}
-
-/** @deprecated Prefer studentRemoveOrRequestSpeakerDeletion */
-export async function studentRemoveSpeaker(rawToken: string, speakerId: string) {
-  await studentRemoveOrRequestSpeakerDeletion(rawToken, speakerId);
 }
 
 export async function approveSpeakerDeletion(requestId: string) {

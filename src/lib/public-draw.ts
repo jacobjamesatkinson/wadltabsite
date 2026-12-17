@@ -18,40 +18,9 @@ import {
   formatDisplayDate,
   formatLocalDate,
   isRosterDay,
-  rosterDayDate,
+  venueDebateDate,
 } from "@/lib/roster/dates";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
-
-/** Rebuild as local noon so roster-day offsets stay on the correct calendar day. */
-function asLocalNoon(value: Date): Date {
-  return new Date(
-    value.getFullYear(),
-    value.getMonth(),
-    value.getDate(),
-    12,
-    0,
-    0,
-    0
-  );
-}
-
-/**
- * Venue debate night = round Monday start + venue roster-day offset
- * (e.g. Mon 19 Oct + Wednesday A → Wed 21 Oct).
- */
-function venueDebateDate(
-  roundStart: Date | null | undefined,
-  rosterDay: string | null | undefined
-): Date | null {
-  if (!roundStart) return null;
-  const monday = asLocalNoon(roundStart);
-  if (!rosterDay) return monday;
-  try {
-    return rosterDayDate(monday, rosterDay);
-  } catch {
-    return monday;
-  }
-}
 
 export async function loadPublicDrawData() {
   const publishedRounds = await db

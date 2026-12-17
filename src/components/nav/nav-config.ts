@@ -101,9 +101,6 @@ export const adminSettingsNav: NavItem[] = [
   },
 ];
 
-/** @deprecated Prefer adminSetupNav + rounds + adminSettingsNav */
-export const adminNav: NavItem[] = [...adminSetupNav, ...adminSettingsNav];
-
 export const coordinatorNav: NavItem[] = [
   { title: "Overview", href: "/coordinator", icon: "LayoutDashboard" },
   { title: "My institutions", href: "/coordinator/institutions", icon: "Building2" },

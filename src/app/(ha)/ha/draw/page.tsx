@@ -8,39 +8,10 @@ import { loadAllocationData } from "@/lib/adjudicators/load";
 import {
   formatDisplayDate,
   formatLocalDate,
-  isRosterDay,
-  rosterDayDate,
+  venueDebateDate,
 } from "@/lib/roster/dates";
 import { cn } from "@/lib/utils";
 import { HaRoundNav } from "../ha-round-nav";
-
-function asLocalNoon(value: Date): Date {
-  return new Date(
-    value.getFullYear(),
-    value.getMonth(),
-    value.getDate(),
-    12,
-    0,
-    0,
-    0
-  );
-}
-
-function venueDebateDate(
-  roundStart: Date | null | undefined,
-  rosterDay: string | null | undefined
-): Date | null {
-  if (!roundStart) return null;
-  const monday = asLocalNoon(roundStart);
-  if (rosterDay && isRosterDay(rosterDay)) {
-    try {
-      return rosterDayDate(monday, rosterDay);
-    } catch {
-      return monday;
-    }
-  }
-  return monday;
-}
 
 export default async function HaDrawPage({
   searchParams,

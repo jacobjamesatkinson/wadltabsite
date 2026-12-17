@@ -89,3 +89,21 @@ export function rosterSchedule(roundStartMonday: Date) {
 export function isRosterDay(value: string): value is RosterDay {
   return (ROSTER_DAYS as readonly string[]).includes(value);
 }
+
+/** Rebuild as local noon so roster-day offsets stay on the correct calendar day. */
+function asLocalNoon(value: Date): Date {
+  return new Date(value.getFullYear(), value.getMonth(), value.getDate(), 12);
+}
+
+/**
+ * Venue debate night = round Monday start + venue roster-day offset
+ * (e.g. Mon 19 Oct + Wednesday A → Wed 21 Oct). Unknown roster days fall back to the Monday.
+ */
+export function venueDebateDate(
+  roundStart: Date | null | undefined,
+  rosterDay: string | null | undefined
+): Date | null {
+  if (!roundStart) return null;
+  const monday = asLocalNoon(roundStart);
+  return rosterDay && isRosterDay(rosterDay) ? rosterDayDate(monday, rosterDay) : monday;
+}

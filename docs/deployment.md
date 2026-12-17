@@ -20,7 +20,7 @@
 1. Copy `.env.example` → `.env` and set secrets
 2. `docker compose up --build -d`
 3. Migrate: `DATABASE_URL=postgresql://wadl:wadl@localhost:5432/wadl_tab npm run db:migrate`
-4. Seed if needed: `npm run db:seed`
+4. Create the admin account: `npm run db:seed` (same `DATABASE_URL`). Never run `db:setup` or `db:wipe` on a live database — both erase every row
 5. Back up the `postgres_data` volume regularly (`pg_dump`)
 
 ### Backup (Postgres)

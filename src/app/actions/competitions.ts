@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, ne } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
   competitions,
-  defaultCompetitionConfig,
+  type CompetitionConfig,
   divisions,
   rounds,
 } from "@/db/schema";
@@ -14,97 +14,6 @@ import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
 import { requirePermission } from "@/lib/permissions";
-
-const createSchema = z.object({
-  name: z.string().min(2),
-  shortName: z.string().min(1).max(32),
-  season: z.string().min(2),
-});
-
-export async function createCompetition(input: z.infer<typeof createSchema>) {
-  const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
-  requirePermission(ctx, "competitions:manage");
-  const data = createSchema.parse(input);
-  const id = createId("comp");
-  await db.insert(competitions).values({
-    id,
-    name: data.name,
-    shortName: data.shortName.toUpperCase(),
-    season: data.season,
-    status: "draft",
-    config: defaultCompetitionConfig,
-  });
-
-  const defaultDivisions = [
-    { name: "Novice A", sortOrder: 0, chipColor: "#3B82F6" },
-    { name: "Junior A", sortOrder: 1, chipColor: "#10B981" },
-    { name: "Senior A", sortOrder: 2, chipColor: "#F59E0B" },
-  ];
-  for (const div of defaultDivisions) {
-    await db.insert(divisions).values({
-      id: createId("div"),
-      competitionId: id,
-      name: div.name,
-      sortOrder: div.sortOrder,
-      chipColor: div.chipColor,
-    });
-  }
-
-  await writeAudit({
-    actorId: ctx.userId,
-    action: "competition.create",
-    entityType: "competition",
-    entityId: id,
-    details: data,
-  });
-  revalidatePath("/admin/competitions");
-  return { id };
-}
-
-/** Quick demo competition for local testing — unique short name each time. */
-export async function createDummyCompetition() {
-  const year = new Date().getFullYear().toString();
-  const suffix = Date.now().toString(36).toUpperCase().slice(-4);
-  return createCompetition({
-    name: `Dummy Competition ${suffix}`,
-    shortName: `DUMMY${suffix}`,
-    season: year,
-  });
-}
-
-export async function updateCompetitionStatus(id: string, status: string) {
-  const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
-  requirePermission(ctx, "competitions:manage");
-
-  if (status === "running") {
-    const [otherRunning] = await db
-      .select({ id: competitions.id, name: competitions.name })
-      .from(competitions)
-      .where(and(eq(competitions.status, "running"), ne(competitions.id, id)))
-      .limit(1);
-    if (otherRunning) {
-      throw new Error(
-        `Only one competition can run at a time. Stop "${otherRunning.name}" first.`
-      );
-    }
-  }
-
-  await db
-    .update(competitions)
-    .set({ status, updatedAt: new Date() })
-    .where(eq(competitions.id, id));
-  await writeAudit({
-    actorId: ctx.userId,
-    action: "competition.status",
-    entityType: "competition",
-    entityId: id,
-    details: { status },
-  });
-  revalidatePath("/admin/competitions");
-  revalidatePath(`/admin/competitions/${id}`);
-}
 
 export async function addRound(
   competitionId: string,
@@ -141,35 +50,6 @@ export async function addRound(
   return { id };
 }
 
-export async function updateCompetition(
-  id: string,
-  input: z.infer<typeof createSchema>
-) {
-  const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
-  requirePermission(ctx, "competitions:manage");
-  const data = createSchema.parse(input);
-  await db
-    .update(competitions)
-    .set({
-      name: data.name,
-      shortName: data.shortName.toUpperCase(),
-      season: data.season,
-      updatedAt: new Date(),
-    })
-    .where(eq(competitions.id, id));
-  await writeAudit({
-    actorId: ctx.userId,
-    action: "competition.update",
-    entityType: "competition",
-    entityId: id,
-    details: data,
-  });
-  revalidatePath("/admin/competitions");
-  revalidatePath(`/admin/competitions/${id}`);
-  revalidatePath("/admin/settings");
-}
-
 /** Update the singleton site competition display name. */
 export async function updateSiteCompetitionName(name: string) {
   const ctx = await getAuthContext();
@@ -197,22 +77,6 @@ export async function updateSiteCompetitionName(name: string) {
   revalidatePath("/admin/settings");
   revalidatePath("/admin");
   revalidatePath("/");
-}
-
-export async function deleteCompetition(id: string) {
-  const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
-  requirePermission(ctx, "competitions:manage");
-  await db.delete(competitions).where(eq(competitions.id, id));
-  await writeAudit({
-    actorId: ctx.userId,
-    action: "competition.delete",
-    entityType: "competition",
-    entityId: id,
-  });
-  revalidatePath("/admin/competitions");
-  revalidatePath("/admin/rounds", "layout");
-  revalidatePath("/admin/teams");
 }
 
 export async function deleteRound(roundId: string) {
@@ -406,7 +270,7 @@ export async function deleteDivision(divisionId: string) {
 
 export async function updateCompetitionConfig(
   id: string,
-  config: typeof defaultCompetitionConfig
+  config: CompetitionConfig
 ) {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
