@@ -18,6 +18,7 @@ import {
   venues,
 } from "@/db/schema";
 import { ROSTER_DAYS } from "@/db/schema/domain";
+import { action, UserError, userMessage } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { ensureSiteCompetition } from "@/lib/competition";
@@ -49,17 +50,17 @@ const kindSchema = z.enum([
   "adjudicators",
 ]);
 
-export async function importCsvPaste(input: {
+export const importCsvPaste = action(async (input: {
   kind: ImportKind;
   csv: string;
-}): Promise<ImportResult> {
+}): Promise<ImportResult> => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
 
   const kind = kindSchema.parse(input.kind);
-  const csv = z.string().min(1).parse(input.csv);
+  const csv = z.string().min(1, "CSV is empty").parse(input.csv);
   const { rows } = parseCsv(csv);
-  if (rows.length === 0) throw new Error("No data rows found");
+  if (rows.length === 0) throw new UserError("No data rows found");
 
   let result: ImportResult;
   switch (kind) {
@@ -68,7 +69,7 @@ export async function importCsvPaste(input: {
       result = await importInstitutions(ctx.userId, rows);
       break;
     case "teams":
-      if (!hasPermission(ctx, "teams:manage_all")) throw new Error("FORBIDDEN");
+      if (!hasPermission(ctx, "teams:manage_all")) throw new UserError("FORBIDDEN");
       result = await importTeams(ctx.userId, rows);
       break;
     case "venues":
@@ -107,7 +108,7 @@ export async function importCsvPaste(input: {
   revalidatePath("/");
 
   return result;
-}
+});
 
 function tally(results: ImportRowResult[]): ImportResult {
   return {
@@ -136,7 +137,7 @@ async function importInstitutions(
       const name = cell(row, "name");
       const shortName = cell(row, "shortName", "short", "code").trim();
       if (!name || !shortName) {
-        throw new Error("name and shortName are required");
+        throw new UserError("name and shortName are required");
       }
       const key = shortName.toLowerCase();
       const existing = byShort.get(key);
@@ -191,7 +192,7 @@ async function importInstitutions(
       results.push({
         row: line,
         status: "error",
-        message: err instanceof Error ? err.message : "Failed",
+        message: userMessage(err),
       });
     }
   }
@@ -252,21 +253,21 @@ async function importTeams(
       const venueName = cell(row, "venue");
       const timeslotRaw = cell(row, "timeslot", "time", "startsAt");
 
-      if (!name) throw new Error("name is required");
-      if (!divisionName) throw new Error("division is required");
+      if (!name) throw new UserError("name is required");
+      if (!divisionName) throw new UserError("division is required");
 
       const division = divByName.get(divisionName.toLowerCase());
-      if (!division) throw new Error(`Unknown division "${divisionName}"`);
+      if (!division) throw new UserError(`Unknown division "${divisionName}"`);
 
       let institutionId: string | null = null;
       let institution: { shortName: string } | null = null;
       if (instShort) {
         const inst = instByShort.get(instShort);
-        if (!inst) throw new Error(`Unknown institution "${instShort}"`);
+        if (!inst) throw new UserError(`Unknown institution "${instShort}"`);
         institutionId = inst.id;
         institution = inst;
         if (!/^\d+$/.test(name)) {
-          throw new Error("Institution teams need a numeric name (e.g. 1)");
+          throw new UserError("Institution teams need a numeric name (e.g. 1)");
         }
       }
 
@@ -277,7 +278,7 @@ async function importTeams(
       let venueId: string | null = null;
       if (venueName) {
         const venue = venueByName.get(venueName.toLowerCase());
-        if (!venue) throw new Error(`Unknown venue "${venueName}"`);
+        if (!venue) throw new UserError(`Unknown venue "${venueName}"`);
         venueId = venue.id;
       }
 
@@ -285,7 +286,7 @@ async function importTeams(
       if (timeslotRaw) {
         const startsAt = parseTimeslotTime(timeslotRaw);
         const slot = slotByTime.get(startsAt);
-        if (!slot) throw new Error(`Unknown timeslot "${timeslotRaw}"`);
+        if (!slot) throw new UserError(`Unknown timeslot "${timeslotRaw}"`);
         timeslotId = slot.id;
       }
 
@@ -339,33 +340,29 @@ async function importTeams(
       }
 
       const id = createId("team");
-      try {
-        await db
-          .insert(teams)
-          .values({
-            id,
-            competitionId: competition.id,
+      await db
+        .insert(teams)
+        .values({
+          id,
+          competitionId: competition.id,
+          institutionId,
+          divisionId: division.id,
+          venueId,
+          timeslotId,
+          name,
+          identifier,
+        })
+        .onConflictDoUpdate({
+          target: [teams.competitionId, teams.divisionId, teams.identifier],
+          set: {
             institutionId,
-            divisionId: division.id,
             venueId,
             timeslotId,
             name,
-            identifier,
-          })
-          .onConflictDoUpdate({
-            target: [teams.competitionId, teams.divisionId, teams.identifier],
-            set: {
-              institutionId,
-              venueId,
-              timeslotId,
-              name,
-              status: "active",
-              updatedAt: new Date(),
-            },
-          });
-      } catch (err) {
-        throw new Error(formatTeamImportDbError(err, identifier, division.name));
-      }
+            status: "active",
+            updatedAt: new Date(),
+          },
+        });
 
       const [saved] = await db
         .select()
@@ -399,25 +396,11 @@ async function importTeams(
       results.push({
         row: line,
         status: "error",
-        message: err instanceof Error ? err.message : "Failed",
+        message: userMessage(err),
       });
     }
   }
   return tally(results);
-}
-
-function formatTeamImportDbError(
-  err: unknown,
-  identifier: string,
-  divisionName: string
-): string {
-  const raw = err instanceof Error ? err.message : String(err);
-  if (/unique|duplicate|23505/i.test(raw)) {
-    return `Team ${identifier} already exists in another division — restart the app if you just updated uniqueness rules, then retry`;
-  }
-  // Drizzle wraps the SQL; keep the useful tail when possible.
-  const short = raw.replace(/^Failed query:\s*/i, "").slice(0, 180);
-  return short || `Could not save ${identifier} (${divisionName})`;
 }
 
 async function importVenues(
@@ -438,7 +421,7 @@ async function importVenues(
       let address = cell(row, "address");
       const rosterDayRaw = cell(row, "rosterDay", "roster", "day");
 
-      if (!name) throw new Error("name is required");
+      if (!name) throw new UserError("name is required");
 
       let rosterDay: string | null = null;
       if (rosterDayRaw) {
@@ -446,7 +429,7 @@ async function importVenues(
           (d) => d.toLowerCase() === rosterDayRaw.toLowerCase()
         );
         if (!match) {
-          throw new Error(
+          throw new UserError(
             `Invalid rosterDay "${rosterDayRaw}" (e.g. Monday A)`
           );
         }
@@ -528,7 +511,7 @@ async function importVenues(
       results.push({
         row: line,
         status: "error",
-        message: err instanceof Error ? err.message : "Failed",
+        message: userMessage(err),
       });
     }
   }
@@ -552,12 +535,12 @@ async function importRooms(
       const venueName = cell(row, "venue", "venueName");
       const roomId = cell(row, "room", "roomIdentifier", "identifier", "name");
 
-      if (!venueName) throw new Error("venue is required");
-      if (!roomId) throw new Error("room is required");
+      if (!venueName) throw new UserError("venue is required");
+      if (!roomId) throw new UserError("room is required");
 
       const venue = venueByName.get(venueName.trim().toLowerCase());
       if (!venue) {
-        throw new Error(
+        throw new UserError(
           `Unknown venue "${venueName}" — import venues first`
         );
       }
@@ -597,7 +580,7 @@ async function importRooms(
       results.push({
         row: line,
         status: "error",
-        message: err instanceof Error ? err.message : "Failed",
+        message: userMessage(err),
       });
     }
   }
@@ -618,12 +601,12 @@ async function importAdjudicators(
       const password = cell(row, "password");
       const qualifications = cell(row, "qualifications", "quals") || undefined;
 
-      if (!name || !email) throw new Error("name and email are required");
+      if (!name || !email) throw new UserError("name and email are required");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        throw new Error(`Invalid email "${email}"`);
+        throw new UserError(`Invalid email "${email}"`);
       }
       if (password && password.length < 8) {
-        throw new Error("password must be at least 8 characters");
+        throw new UserError("password must be at least 8 characters");
       }
 
       let u = await db.query.user.findFirst({
@@ -717,7 +700,7 @@ async function importAdjudicators(
       results.push({
         row: line,
         status: "error",
-        message: err instanceof Error ? err.message : "Failed",
+        message: userMessage(err),
       });
     }
   }

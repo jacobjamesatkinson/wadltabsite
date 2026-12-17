@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import type { DrawOptions } from "@/db/schema";
+import { unwrap } from "@/lib/action";
 import type { DrawReport } from "@/lib/draw";
 import { DrawReportView } from "./draw-report";
 
@@ -201,7 +202,7 @@ export function CreateDrawForm({
             startTransition(async () => {
               setFailed(null);
               try {
-                const result = await createDraw({ roundId, options, force });
+                const result = unwrap(await createDraw({ roundId, options, force }));
                 if (!result.ok) {
                   setFailed(result.report);
                   toast.error("Draw could not be created");

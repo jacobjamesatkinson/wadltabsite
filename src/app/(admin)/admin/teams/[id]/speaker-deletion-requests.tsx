@@ -8,6 +8,7 @@ import {
   rejectSpeakerDeletion,
 } from "@/app/actions/teams";
 import { Button } from "@/components/ui/button";
+import { unwrap } from "@/lib/action";
 
 export function SpeakerDeletionRequests({
   requests,
@@ -41,7 +42,7 @@ export function SpeakerDeletionRequests({
                 onClick={() => {
                   startTransition(async () => {
                     try {
-                      await rejectSpeakerDeletion(r.id);
+                      unwrap(await rejectSpeakerDeletion(r.id));
                       toast.success("Removal request rejected");
                       router.refresh();
                     } catch (err) {
@@ -58,7 +59,7 @@ export function SpeakerDeletionRequests({
                 onClick={() => {
                   startTransition(async () => {
                     try {
-                      await approveSpeakerDeletion(r.id);
+                      unwrap(await approveSpeakerDeletion(r.id));
                       toast.success("Speaker removed");
                       router.refresh();
                     } catch (err) {

@@ -43,6 +43,15 @@ Authentication (Better Auth session) proves identity. Authorisation is separate:
 - Every protected Server Action calls `requirePermission` / scope helpers
 - Navigation is filtered from the same permission map (UI-only filtering is not security)
 
+## Server Action errors
+
+Next.js masks thrown messages in production, so actions return failures as `{ error }` (`src/lib/action.ts`):
+
+- Export actions as `action(atomic(async …))`; `action` stays outside so the throw still rolls back
+- Throw `UserError` for anything the user should read; other errors are logged and shown as a generic message
+- Client code calls `unwrap(await someAction(…))`, which throws the message for its `catch`
+- Inside another action, call the unwrapped function (e.g. `confirmBallotInner`)
+
 ## Draw pipeline
 
 1. Rank teams by competition config (wins + tiebreakers)

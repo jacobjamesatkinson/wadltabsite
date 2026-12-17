@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { unwrap } from "@/lib/action";
 
 export function RoomForm({ venueId }: { venueId: string }) {
   const router = useRouter();
@@ -25,7 +26,7 @@ export function RoomForm({ venueId }: { venueId: string }) {
       onSubmit={async (e) => {
         e.preventDefault();
         try {
-          await createRoom({ venueId, identifier });
+          unwrap(await createRoom({ venueId, identifier }));
           setIdentifier("");
           toast.success("Room added");
           router.refresh();
@@ -81,10 +82,10 @@ export function RoomEditButton({
           onSubmit={async (e) => {
             e.preventDefault();
             try {
-              await updateRoom(room.id, {
+              unwrap(await updateRoom(room.id, {
                 identifier,
                 available,
-              });
+              }));
               toast.success("Room updated");
               setOpen(false);
               router.refresh();

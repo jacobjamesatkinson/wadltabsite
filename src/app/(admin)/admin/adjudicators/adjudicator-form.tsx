@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { unwrap } from "@/lib/action";
 
 export function AdjudicatorCreateForm() {
   const router = useRouter();
@@ -40,12 +41,12 @@ export function AdjudicatorCreateForm() {
             e.preventDefault();
             setLoading(true);
             try {
-              await createAdjudicator({
+              unwrap(await createAdjudicator({
                 name,
                 email,
                 password: password || undefined,
                 qualifications: qualifications || undefined,
-              });
+              }));
               toast.success("Adjudicator created");
               setOpen(false);
               setName("");
@@ -141,12 +142,12 @@ export function AdjudicatorEditForm({
             e.preventDefault();
             setLoading(true);
             try {
-              await updateAdjudicatorProfile(profile.id, {
+              unwrap(await updateAdjudicatorProfile(profile.id, {
                 name,
                 qualifications,
                 notes,
                 active,
-              });
+              }));
               toast.success("Adjudicator updated");
               setOpen(false);
               router.refresh();

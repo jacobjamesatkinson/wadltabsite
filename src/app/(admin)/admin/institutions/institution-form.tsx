@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { unwrap } from "@/lib/action";
 
 export function InstitutionForm({
   institution,
@@ -58,10 +59,10 @@ export function InstitutionForm({
             setLoading(true);
             try {
               if (institution) {
-                await updateInstitution(institution.id, { name, shortName, status });
+                unwrap(await updateInstitution(institution.id, { name, shortName, status }));
                 toast.success("Institution updated");
               } else {
-                await createInstitution({ name, shortName });
+                unwrap(await createInstitution({ name, shortName }));
                 toast.success("Institution created");
                 setName("");
                 setShortName("");

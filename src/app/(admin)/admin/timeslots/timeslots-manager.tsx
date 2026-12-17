@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { unwrap } from "@/lib/action";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
 
 export type TimeslotRow = {
@@ -55,7 +56,7 @@ export function TimeslotsManager({
           e.preventDefault();
           startTransition(async () => {
             try {
-              await createCompetitionTimeslot({ competitionId, startsAt });
+              unwrap(await createCompetitionTimeslot({ competitionId, startsAt }));
               toast.success("Timeslot added");
               router.refresh();
             } catch (err) {
@@ -122,9 +123,9 @@ export function TimeslotsManager({
                           onClick={() => {
                             startTransition(async () => {
                               try {
-                                await updateCompetitionTimeslot(slot.id, {
+                                unwrap(await updateCompetitionTimeslot(slot.id, {
                                   startsAt: editStartsAt,
-                                });
+                                }));
                                 toast.success("Timeslot updated");
                                 setEditingId(null);
                                 router.refresh();
@@ -166,7 +167,7 @@ export function TimeslotsManager({
                               : "This cannot be undone."
                           }
                           onDelete={async () => {
-                            await deleteCompetitionTimeslot(slot.id);
+                            unwrap(await deleteCompetitionTimeslot(slot.id));
                           }}
                         />
                       </div>

@@ -7,6 +7,7 @@ import { createInvitation } from "@/app/actions/invitations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { unwrap } from "@/lib/action";
 import { VenueSelect, type VenueOpt } from "./venue-select";
 
 export function InviteForm({
@@ -31,12 +32,12 @@ export function InviteForm({
       onSubmit={async (e) => {
         e.preventDefault();
         try {
-          const res = await createInvitation({
+          const res = unwrap(await createInvitation({
             email,
             role,
             institutionId: role === "coordinator" ? institutionId : undefined,
             venueId: role === "head_adjudicator" ? venueId : undefined,
-          });
+          }));
           setInviteUrl(res.inviteUrl);
           await navigator.clipboard.writeText(res.inviteUrl);
           toast.success("Invitation created — link copied");

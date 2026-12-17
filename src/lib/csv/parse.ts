@@ -1,3 +1,5 @@
+import { UserError } from "@/lib/action";
+
 /** Minimal RFC4180-ish CSV parse for pasted text (headers required). */
 
 export type CsvTable = {
@@ -12,12 +14,12 @@ function normalizeHeader(value: string) {
 export function parseCsv(text: string): CsvTable {
   const lines = splitCsvLines(text);
   if (lines.length === 0) {
-    throw new Error("CSV is empty");
+    throw new UserError("CSV is empty");
   }
 
   const headerCells = parseCsvLine(lines[0]!);
   if (headerCells.length === 0 || headerCells.every((h) => !h.trim())) {
-    throw new Error("CSV header row is missing");
+    throw new UserError("CSV header row is missing");
   }
 
   const headers = headerCells.map((h) => h.trim());

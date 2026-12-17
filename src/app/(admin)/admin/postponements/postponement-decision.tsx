@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { decidePostponement } from "@/app/actions/postponements";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { unwrap } from "@/lib/action";
 
 export function PostponementDecision({ id }: { id: string }) {
   const router = useRouter();
@@ -15,7 +16,7 @@ export function PostponementDecision({ id }: { id: string }) {
   function decide(status: "approved" | "rejected") {
     startTransition(async () => {
       try {
-        await decidePostponement(id, status, notes);
+        unwrap(await decidePostponement(id, status, notes));
         toast.success(`Request ${status}`);
         router.refresh();
       } catch (err) {

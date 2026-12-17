@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ScoreConfig } from "@/db/schema";
+import { unwrap } from "@/lib/action";
 import type { BallotTeam, BallotVersion } from "@/lib/ballots/load";
 import { validateBallot, type SpeechInput } from "@/lib/ballots/validate";
 import { cn } from "@/lib/utils";
@@ -80,7 +81,7 @@ export function BallotForm({
         return;
       }
       try {
-        const result = await submitBallot({
+        const result = unwrap(await submitBallot({
           debateId,
           affirmative: aff,
           negative: neg,
@@ -88,7 +89,7 @@ export function BallotForm({
           feedback: feedback || undefined,
           replaceBallotId: existing && existing.status !== "accepted" ? existing.id : null,
           confirm,
-        });
+        }));
         toast.success(result.confirmed ? "Ballot confirmed" : "Ballot saved — awaiting confirmation");
         router.push(returnTo);
         router.refresh();
@@ -362,7 +363,7 @@ function SpeakerSearch({
   const createSpeaker = (name: string) => {
     startCreate(async () => {
       try {
-        const created = await addSpeakerFromBallot({ debateId, teamId, name });
+        const created = unwrap(await addSpeakerFromBallot({ debateId, teamId, name }));
         onCreated(created);
         setQuery(created.name);
         setOpen(false);

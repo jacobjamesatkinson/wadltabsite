@@ -6,6 +6,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import { confirmBallot, discardBallot } from "@/app/actions/ballots";
 import { Button } from "@/components/ui/button";
+import { unwrap } from "@/lib/action";
 
 /**
  * Tabbycat-style per-debate actions: Enter / Edit / Confirm / Discard.
@@ -31,7 +32,7 @@ export function BallotReviewActions({
   const run = (label: string, fn: () => Promise<unknown>) =>
     startTransition(async () => {
       try {
-        const res = (await fn()) as { laterDrawWarning?: string | null } | void;
+        const res = unwrap(await fn()) as { laterDrawWarning?: string | null } | void;
         toast.success(label);
         if (res && "laterDrawWarning" in res && res.laterDrawWarning) toast.message(res.laterDrawWarning);
         router.refresh();

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { deleteInstitutions } from "@/app/actions/institutions";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
 import { Badge } from "@/components/ui/badge";
+import { unwrap } from "@/lib/action";
 
 export type InstitutionRow = {
   id: string;
@@ -23,7 +24,7 @@ export function InstitutionsTable({ rows }: { rows: InstitutionRow[] }) {
       bulkDelete={{
         entityLabel: "institution",
         onDelete: async (ids) => {
-          await deleteInstitutions(ids);
+          unwrap(await deleteInstitutions(ids));
         },
       }}
       columns={[

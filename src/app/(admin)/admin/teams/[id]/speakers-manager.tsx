@@ -8,6 +8,7 @@ import { DeleteButton } from "@/components/delete-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { unwrap } from "@/lib/action";
 
 export function SpeakersManager({
   teamId,
@@ -28,7 +29,7 @@ export function SpeakersManager({
           e.preventDefault();
           startTransition(async () => {
             try {
-              await addSpeaker(teamId, name);
+              unwrap(await addSpeaker(teamId, name));
               toast.success("Speaker added");
               setName("");
               router.refresh();
@@ -68,7 +69,7 @@ export function SpeakersManager({
                 confirmTitle={`Remove ${s.name}?`}
                 confirmDescription="They will be removed from this team."
                 onDelete={async () => {
-                  await removeSpeaker(s.id);
+                  unwrap(await removeSpeaker(s.id));
                   router.refresh();
                 }}
               />

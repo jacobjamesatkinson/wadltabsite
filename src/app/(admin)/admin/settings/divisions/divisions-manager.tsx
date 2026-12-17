@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { unwrap } from "@/lib/action";
 
 export type DivisionRow = {
   id: string;
@@ -75,11 +76,11 @@ export function DivisionsManager({
           e.preventDefault();
           startTransition(async () => {
             try {
-              await createDivision({
+              unwrap(await createDivision({
                 competitionId,
                 name,
                 chipColor,
-              });
+              }));
               toast.success("Division added");
               setName("");
               router.refresh();
@@ -171,11 +172,11 @@ export function DivisionsManager({
                         onClick={() =>
                           startTransition(async () => {
                             try {
-                              await updateDivision(d.id, {
+                              unwrap(await updateDivision(d.id, {
                                 name: editName,
                                 sortOrder: editSortOrder,
                                 chipColor: editChipColor,
-                              });
+                              }));
                               toast.success("Division updated");
                               setEditingId(null);
                               router.refresh();
@@ -243,7 +244,7 @@ export function DivisionsManager({
                               : "This cannot be undone."
                           }
                           onDelete={async () => {
-                            await deleteDivision(d.id);
+                            unwrap(await deleteDivision(d.id));
                             router.refresh();
                           }}
                         />

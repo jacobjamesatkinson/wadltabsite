@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { requestPostponement } from "@/app/actions/postponements";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { unwrap } from "@/lib/action";
 
 export function PostponementForm({
   debates,
@@ -26,7 +27,7 @@ export function PostponementForm({
       onSubmit={async (e) => {
         e.preventDefault();
         try {
-          await requestPostponement(debateId, reason);
+          unwrap(await requestPostponement(debateId, reason));
           toast.success("Request submitted");
           setReason("");
           router.refresh();

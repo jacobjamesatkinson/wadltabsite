@@ -11,6 +11,7 @@ import {
 } from "@/app/actions/adjudicators";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { unwrap } from "@/lib/action";
 import type {
   AllocationAdjudicator,
   AllocationCell,
@@ -86,10 +87,10 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
   }
   const orderedRows = roomOrder.filter((id) => roomRows.has(id)).map((id) => ({ id, ...roomRows.get(id)! }));
 
-  const run = (fn: () => Promise<{ warnings?: string[] } | void>, after?: () => void) =>
+  const run = (fn: () => Promise<{ warnings?: string[] } | { error: string } | void>, after?: () => void) =>
     startTransition(async () => {
       try {
-        const result = await fn();
+        const result = unwrap(await fn());
         for (const w of result?.warnings ?? []) toast.warning(w);
         after?.();
         router.refresh();
@@ -174,7 +175,8 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
           <Button
             size="sm"
             variant="outline"
-            onClick={() => run(() => autoAllocateVenue({ roundId: data.round.id, venueId }).then((r) => {
+            onClick={() => run(() => autoAllocateVenue({ roundId: data.round.id, venueId }).then((res) => {
+              const r = unwrap(res);
               toast.success(`${r.assigned} allocated${r.unfilled ? `, ${r.unfilled} still empty` : ""}`);
               return { warnings: r.warnings.slice(0, 5) };
             }))}

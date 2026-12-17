@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import { setAdjudicatorTimeslotAvailability } from "@/app/actions/availability";
 import { Button } from "@/components/ui/button";
+import { unwrap } from "@/lib/action";
 
 export function AvailabilityToggle({
   roundId,
@@ -30,7 +31,7 @@ export function AvailabilityToggle({
       onClick={() =>
         startTransition(async () => {
           try {
-            await setAdjudicatorTimeslotAvailability(roundId, adjudicatorId, timeslotId, !available);
+            unwrap(await setAdjudicatorTimeslotAvailability(roundId, adjudicatorId, timeslotId, !available));
             router.refresh();
           } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed");

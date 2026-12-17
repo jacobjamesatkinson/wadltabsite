@@ -24,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VenueSelect, type VenueOpt } from "./venue-select";
+import { unwrap } from "@/lib/action";
 import type { AppRole } from "@/lib/permissions/types";
 
 type InstitutionOpt = { id: string; name: string; shortName: string };
@@ -70,14 +71,14 @@ export function CreateAccountForm({
             e.preventDefault();
             setLoading(true);
             try {
-              await createAccount({
+              unwrap(await createAccount({
                 name,
                 email,
                 password,
                 role,
                 institutionIds: role === "coordinator" ? institutionIds : [],
                 venueId: role === "head_adjudicator" ? venueId : null,
-              });
+              }));
               toast.success("Account created");
               setOpen(false);
               setName("");
@@ -222,7 +223,7 @@ export function ManageAccountButton({
               e.preventDefault();
               setLoading(true);
               try {
-                await updateUserProfile(accountUser.id, { name, email });
+                unwrap(await updateUserProfile(accountUser.id, { name, email }));
                 toast.success("Profile updated");
                 router.refresh();
               } catch (err) {
@@ -256,7 +257,7 @@ export function ManageAccountButton({
               e.preventDefault();
               setLoading(true);
               try {
-                await setUserPassword(accountUser.id, password);
+                unwrap(await setUserPassword(accountUser.id, password));
                 toast.success("Password updated");
                 setPassword("");
                 router.refresh();
@@ -291,7 +292,7 @@ export function ManageAccountButton({
                 variant={accountUser.status === "active" ? "default" : "outline"}
                 onClick={async () => {
                   try {
-                    await updateUserStatus(accountUser.id, "active");
+                    unwrap(await updateUserStatus(accountUser.id, "active"));
                     toast.success("Account enabled");
                     router.refresh();
                   } catch (err) {
@@ -307,7 +308,7 @@ export function ManageAccountButton({
                 variant={accountUser.status === "disabled" ? "destructive" : "outline"}
                 onClick={async () => {
                   try {
-                    await updateUserStatus(accountUser.id, "disabled");
+                    unwrap(await updateUserStatus(accountUser.id, "disabled"));
                     toast.success("Account disabled");
                     router.refresh();
                   } catch (err) {
@@ -348,7 +349,7 @@ export function ManageAccountButton({
                       variant="ghost"
                       onClick={async () => {
                         try {
-                          await removeUserRole(r.id);
+                          unwrap(await removeUserRole(r.id));
                           toast.success("Role removed");
                           router.refresh();
                         } catch (err) {
@@ -391,17 +392,17 @@ export function ManageAccountButton({
                         toast.error("Pick an institution");
                         return;
                       }
-                      await assignCoordinatorInstitution(
+                      unwrap(await assignCoordinatorInstitution(
                         accountUser.id,
                         assignInstitutionId
-                      );
+                      ));
                     } else {
-                      await addUserRole(
+                      unwrap(await addUserRole(
                         accountUser.id,
                         addRole,
                         undefined,
                         addRole === "head_adjudicator" ? addVenueId : undefined
-                      );
+                      ));
                     }
                     toast.success("Role added");
                     router.refresh();
@@ -427,7 +428,7 @@ export function ManageAccountButton({
                     variant="ghost"
                     onClick={async () => {
                       try {
-                        await removeCoordinatorInstitution(accountUser.id, id);
+                        unwrap(await removeCoordinatorInstitution(accountUser.id, id));
                         toast.success("Institution unassigned");
                         router.refresh();
                       } catch (err) {
@@ -462,10 +463,10 @@ export function ManageAccountButton({
                   variant="outline"
                   onClick={async () => {
                     try {
-                      await assignCoordinatorInstitution(
+                      unwrap(await assignCoordinatorInstitution(
                         accountUser.id,
                         assignInstitutionId
-                      );
+                      ));
                       toast.success("Institution assigned");
                       router.refresh();
                     } catch (err) {

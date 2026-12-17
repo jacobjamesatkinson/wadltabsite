@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { competitionTimeslots } from "@/db/schema";
+import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
@@ -14,18 +15,18 @@ import {
   timeslotMinutes,
 } from "@/lib/timeslots/format";
 
-export async function createCompetitionTimeslot(input: {
+export const createCompetitionTimeslot = action(async (input: {
   competitionId: string;
   startsAt: string;
-}) {
+}) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
 
   const data = z
     .object({
       competitionId: z.string(),
-      startsAt: z.string().min(1),
+      startsAt: z.string().min(1, "Enter a time"),
     })
     .parse(input);
 
@@ -37,7 +38,7 @@ export async function createCompetitionTimeslot(input: {
     .from(competitionTimeslots)
     .where(eq(competitionTimeslots.competitionId, data.competitionId));
   if (duplicate.some((s) => s.startsAt === startsAt)) {
-    throw new Error("A timeslot already exists for that time");
+    throw new UserError("A timeslot already exists for that time");
   }
 
   const id = createId("cts");
@@ -58,17 +59,17 @@ export async function createCompetitionTimeslot(input: {
   revalidatePath("/admin/teams");
   revalidatePath("/");
   return { id };
-}
+});
 
-export async function updateCompetitionTimeslot(
+export const updateCompetitionTimeslot = action(async (
   id: string,
   input: { startsAt: string }
-) {
+) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
 
-  const data = z.object({ startsAt: z.string().min(1) }).parse(input);
+  const data = z.object({ startsAt: z.string().min(1, "Enter a time") }).parse(input);
   const startsAt = parseTimeslotTime(data.startsAt);
   const sortOrder = timeslotMinutes(startsAt);
 
@@ -77,14 +78,14 @@ export async function updateCompetitionTimeslot(
     .from(competitionTimeslots)
     .where(eq(competitionTimeslots.id, id))
     .limit(1);
-  if (!slot) throw new Error("NOT_FOUND");
+  if (!slot) throw new UserError("NOT_FOUND");
 
   const siblings = await db
     .select()
     .from(competitionTimeslots)
     .where(eq(competitionTimeslots.competitionId, slot.competitionId));
   if (siblings.some((s) => s.id !== id && s.startsAt === startsAt)) {
-    throw new Error("A timeslot already exists for that time");
+    throw new UserError("A timeslot already exists for that time");
   }
 
   await db
@@ -101,18 +102,18 @@ export async function updateCompetitionTimeslot(
   revalidatePath("/admin/timeslots");
   revalidatePath("/admin/teams");
   revalidatePath("/");
-}
+});
 
-export async function deleteCompetitionTimeslot(id: string) {
+export const deleteCompetitionTimeslot = action(async (id: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
 
   const linked = await db.query.teams.findFirst({
     where: (t, { eq: e }) => e(t.timeslotId, id),
   });
   if (linked) {
-    throw new Error("Cannot delete a timeslot still assigned to teams");
+    throw new UserError("Cannot delete a timeslot still assigned to teams");
   }
 
   await db.delete(competitionTimeslots).where(eq(competitionTimeslots.id, id));
@@ -125,4 +126,4 @@ export async function deleteCompetitionTimeslot(id: string) {
   revalidatePath("/admin/timeslots");
   revalidatePath("/admin/teams");
   revalidatePath("/");
-}
+});

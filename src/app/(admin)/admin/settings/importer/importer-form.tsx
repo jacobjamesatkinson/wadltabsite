@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { unwrap } from "@/lib/action";
 import {
   IMPORT_SPECS,
   parseCsv,
@@ -114,7 +115,7 @@ export function ImporterForm() {
         onClick={() => {
           startTransition(async () => {
             try {
-              const next = await importCsvPaste({ kind, csv });
+              const next = unwrap(await importCsvPaste({ kind, csv }));
               setResult(next);
               if (next.errors === 0) {
                 toast.success(

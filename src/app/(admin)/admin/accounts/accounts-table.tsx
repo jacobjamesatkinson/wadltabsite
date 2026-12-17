@@ -5,6 +5,7 @@ import { deleteAccount } from "@/app/actions/accounts";
 import { DeleteButton } from "@/components/delete-button";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
 import { Badge } from "@/components/ui/badge";
+import { unwrap } from "@/lib/action";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { AppRole } from "@/lib/permissions/types";
 import type { VenueOpt } from "./venue-select";
@@ -50,7 +51,7 @@ export function AccountsTable({
             confirmTitle={`Delete ${u.name}?`}
             confirmDescription="This permanently removes the account and related roles."
             onDelete={async () => {
-              await deleteAccount(u.id);
+              unwrap(await deleteAccount(u.id));
             }}
           />
         </div>

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { institutionMemberships, userRoles } from "@/db/schema";
 import type { AuthContext, Permission, RoleAssignment } from "./types";
+import { UserError } from "@/lib/action";
 
 export type { AuthContext, Permission, RoleAssignment, AppRole } from "./types";
 
@@ -62,7 +63,7 @@ export function hasPermission(ctx: AuthContext, permission: Permission): boolean
 
 export function requirePermission(ctx: AuthContext, permission: Permission) {
   if (!hasPermission(ctx, permission)) {
-    throw new Error("FORBIDDEN");
+    throw new UserError("FORBIDDEN");
   }
 }
 
@@ -112,13 +113,13 @@ export function canReviewBallots(ctx: AuthContext, venueId: string | null | unde
 }
 
 export function requireVenue(ctx: AuthContext, venueId: string | null | undefined) {
-  if (!canManageVenue(ctx, venueId)) throw new Error("FORBIDDEN");
+  if (!canManageVenue(ctx, venueId)) throw new UserError("FORBIDDEN");
 }
 
 /** For actions that span every venue, such as creating one. */
 export function requireAllVenues(ctx: AuthContext) {
   if (!hasPermission(ctx, "ha:venue_manage") || venueScope(ctx) !== null) {
-    throw new Error("FORBIDDEN");
+    throw new UserError("FORBIDDEN");
   }
 }
 

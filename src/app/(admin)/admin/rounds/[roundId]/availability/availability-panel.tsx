@@ -11,6 +11,7 @@ import {
 } from "@/app/actions/availability";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { unwrap } from "@/lib/action";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { ChevronRight, Pencil } from "lucide-react";
@@ -110,10 +111,10 @@ export function AvailabilityPanel({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
-  async function refreshAfter(fn: () => Promise<void>) {
+  async function refreshAfter(fn: () => Promise<void | { error: string }>) {
     setBusy(true);
     try {
-      await fn();
+      unwrap(await fn());
       router.refresh();
     } finally {
       setBusy(false);

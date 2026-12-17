@@ -17,6 +17,7 @@ import {
 import { DivisionChip } from "@/components/division-chip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { unwrap } from "@/lib/action";
 import type { DrawView, DrawViewDebate, DrawViewTeam } from "@/lib/draw/view";
 import { cn } from "@/lib/utils";
 import { DrawFlags } from "../draw/draw-flags";
@@ -162,7 +163,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
   const run = (fn: () => Promise<unknown>, success?: string) =>
     startTransition(async () => {
       try {
-        const result = (await fn()) as { displacedTeamId?: string | null } | void;
+        const result = unwrap(await fn()) as { displacedTeamId?: string | null } | void;
         if (success) toast.success(success);
         if (result && "displacedTeamId" in result && result.displacedTeamId) {
           const displaced = teamMap.get(result.displacedTeamId);

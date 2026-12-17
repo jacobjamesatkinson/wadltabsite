@@ -4,6 +4,7 @@ import Link from "next/link";
 import { deleteTeams } from "@/app/actions/teams";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
 import { DivisionChip } from "@/components/division-chip";
+import { unwrap } from "@/lib/action";
 
 export type TeamTableRow = {
   id: string;
@@ -30,7 +31,7 @@ export function TeamsTable({ rows }: { rows: TeamTableRow[] }) {
       bulkDelete={{
         entityLabel: "team",
         onDelete: async (ids) => {
-          await deleteTeams(ids);
+          unwrap(await deleteTeams(ids));
         },
       }}
       columns={[

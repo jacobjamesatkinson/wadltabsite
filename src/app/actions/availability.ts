@@ -13,17 +13,18 @@ import {
   teams,
   user,
 } from "@/db/schema";
+import { action, UserError } from "@/lib/action";
 import { getAuthContext } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 
-export async function setTeamAvailability(
+export const setTeamAvailability = action(async (
   roundId: string,
   teamId: string,
   available: boolean
-) {
+) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "draws:manage");
 
   const [existing] = await db
@@ -52,15 +53,15 @@ export async function setTeamAvailability(
   void existing;
   revalidatePath(`/admin/rounds/${roundId}/availability`);
   revalidatePath(`/admin/rounds/${roundId}/draw`);
-}
+});
 
-export async function setRoomAvailability(
+export const setRoomAvailability = action(async (
   roundId: string,
   roomId: string,
   available: boolean
-) {
+) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "draws:manage");
 
   const rows = await db
@@ -85,13 +86,13 @@ export async function setRoomAvailability(
 
   revalidatePath(`/admin/rounds/${roundId}/availability`);
   revalidatePath(`/admin/rounds/${roundId}/draw`);
-}
+});
 
 async function roundTimeslots(roundId: string) {
   const round = await db.query.rounds.findFirst({
     where: (t, { eq: e }) => e(t.id, roundId),
   });
-  if (!round) throw new Error("NOT_FOUND");
+  if (!round) throw new UserError("NOT_FOUND");
   return db
     .select()
     .from(competitionTimeslots)
@@ -100,20 +101,20 @@ async function roundTimeslots(roundId: string) {
 }
 
 /** Set adjudicator availability for one round + competition timeslot. */
-export async function setAdjudicatorTimeslotAvailability(
+async function setAdjudicatorTimeslotAvailabilityInner(
   roundId: string,
   adjudicatorId: string,
   timeslotId: string,
   available: boolean
 ) {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   const profile = await db.query.adjudicatorProfiles.findFirst({
     where: (t, { eq: e }) => e(t.id, adjudicatorId),
   });
-  if (!profile) throw new Error("NOT_FOUND");
+  if (!profile) throw new UserError("NOT_FOUND");
   if (profile.userId !== ctx.userId && !hasPermission(ctx, "adjudicators:manage")) {
-    throw new Error("FORBIDDEN");
+    throw new UserError("FORBIDDEN");
   }
 
   const existing = await db.query.adjudicatorAvailability.findFirst({
@@ -139,23 +140,24 @@ export async function setAdjudicatorTimeslotAvailability(
   revalidatePath(`/admin/rounds/${roundId}/adjudicators`);
   revalidatePath("/adjudicator/availability");
 }
+export const setAdjudicatorTimeslotAvailability = action(setAdjudicatorTimeslotAvailabilityInner);
 
 /** Toggle adjudicator availability for every timeslot in the round. */
-export async function setAdjudicatorRoundAvailability(
+export const setAdjudicatorRoundAvailability = action(async (
   roundId: string,
   adjudicatorId: string,
   available: boolean
-) {
+) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "adjudicators:manage");
 
   const slots = await roundTimeslots(roundId);
   for (const slot of slots) {
-    await setAdjudicatorTimeslotAvailability(roundId, adjudicatorId, slot.id, available);
+    await setAdjudicatorTimeslotAvailabilityInner(roundId, adjudicatorId, slot.id, available);
   }
   revalidatePath(`/admin/rounds/${roundId}/availability`);
-}
+});
 
 export type AvailabilityItem = {
   id: string;

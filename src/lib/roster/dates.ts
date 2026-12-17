@@ -1,4 +1,5 @@
 import { ROSTER_DAYS, type RosterDay } from "@/db/schema";
+import { UserError } from "@/lib/action";
 
 /** Days after the round's Monday start for each roster label. */
 export const ROSTER_DAY_OFFSETS: Record<RosterDay, number> = {
@@ -17,7 +18,7 @@ export const ROSTER_DAY_OFFSETS: Record<RosterDay, number> = {
 /** Parse YYYY-MM-DD as a local calendar date (noon, avoids TZ day shifts). */
 export function parseLocalDate(isoDate: string): Date {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
-  if (!match) throw new Error("Date must be YYYY-MM-DD");
+  if (!match) throw new UserError("Date must be YYYY-MM-DD");
   const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
@@ -27,7 +28,7 @@ export function parseLocalDate(isoDate: string): Date {
     date.getMonth() !== month - 1 ||
     date.getDate() !== day
   ) {
-    throw new Error("Invalid date");
+    throw new UserError("Invalid date");
   }
   return date;
 }
@@ -56,7 +57,7 @@ export function isMonday(date: Date): boolean {
 export function requireMondayStart(isoDate: string): Date {
   const date = parseLocalDate(isoDate);
   if (!isMonday(date)) {
-    throw new Error("Round start date must be a Monday");
+    throw new UserError("Round start date must be a Monday");
   }
   return date;
 }

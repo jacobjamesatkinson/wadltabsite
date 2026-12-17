@@ -5,19 +5,20 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { atomic, db } from "@/db";
 import { institutions } from "@/db/schema";
+import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
 import { requirePermission } from "@/lib/permissions";
 
 const schema = z.object({
-  name: z.string().min(2).max(200),
-  shortName: z.string().min(1).max(32),
+  name: z.string().min(2, "Enter a name of at least 2 characters").max(200, "Keep the name to 200 characters"),
+  shortName: z.string().min(1, "Enter a short name").max(32, "Keep the short name to 32 characters"),
 });
 
-export const createInstitution = atomic(async (input: z.infer<typeof schema>) => {
+export const createInstitution = action(atomic(async (input: z.infer<typeof schema>) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "institutions:manage");
 
   const data = schema.parse(input);
@@ -36,14 +37,14 @@ export const createInstitution = atomic(async (input: z.infer<typeof schema>) =>
   });
   revalidatePath("/admin/institutions");
   return { id };
-});
+}));
 
-export const updateInstitution = atomic(async (
+export const updateInstitution = action(atomic(async (
   id: string,
   input: z.infer<typeof schema> & { status?: string }
 ) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "institutions:manage");
 
   const data = schema.extend({ status: z.string().optional() }).parse({ ...input, id });
@@ -65,11 +66,11 @@ export const updateInstitution = atomic(async (
   });
   revalidatePath("/admin/institutions");
   revalidatePath(`/admin/institutions/${id}`);
-});
+}));
 
-export const archiveInstitution = atomic(async (id: string) => {
+export const archiveInstitution = action(atomic(async (id: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "institutions:manage");
 
   await db
@@ -84,11 +85,11 @@ export const archiveInstitution = atomic(async (id: string) => {
   });
   revalidatePath("/admin/institutions");
   revalidatePath(`/admin/institutions/${id}`);
-});
+}));
 
-export const deleteInstitutions = atomic(async (ids: string[]) => {
+export const deleteInstitutions = action(atomic(async (ids: string[]) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "institutions:manage");
 
   const unique = [...new Set(ids.filter(Boolean))];
@@ -102,7 +103,7 @@ export const deleteInstitutions = atomic(async (ids: string[]) => {
       const inst = await db.query.institutions.findFirst({
         where: (t, { eq: e }) => e(t.id, id),
       });
-      throw new Error(
+      throw new UserError(
         `Cannot delete ${inst?.shortName ?? id} — it still has teams`
       );
     }
@@ -120,4 +121,4 @@ export const deleteInstitutions = atomic(async (ids: string[]) => {
   }
   revalidatePath("/admin/institutions");
   return { deleted: unique.length };
-});
+}));

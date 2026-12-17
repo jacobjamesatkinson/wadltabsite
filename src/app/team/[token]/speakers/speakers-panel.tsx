@@ -9,6 +9,7 @@ import {
 } from "@/app/actions/teams";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { unwrap } from "@/lib/action";
 import type { TeamPortalSpeaker } from "@/lib/team-portal/load";
 
 export function SpeakersPanel({
@@ -57,7 +58,7 @@ export function SpeakersPanel({
           if (!trimmed) return;
           startTransition(async () => {
             try {
-              await studentAddSpeaker(token, trimmed);
+              unwrap(await studentAddSpeaker(token, trimmed));
               setName("");
               toast.success("Speaker added");
               router.refresh();
@@ -114,10 +115,10 @@ export function SpeakersPanel({
                     startTransition(async () => {
                       try {
                         const result =
-                          await studentRemoveOrRequestSpeakerDeletion(
+                          unwrap(await studentRemoveOrRequestSpeakerDeletion(
                             token,
                             s.id
-                          );
+                          ));
                         toast.success(
                           result.mode === "deleted"
                             ? "Speaker removed"

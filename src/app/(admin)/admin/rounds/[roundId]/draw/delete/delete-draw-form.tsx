@@ -7,6 +7,7 @@ import { deleteDraw } from "@/app/actions/draws";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { unwrap } from "@/lib/action";
 
 export function DeleteDrawForm({
   roundId,
@@ -62,7 +63,7 @@ export function DeleteDrawForm({
         onClick={() =>
           startTransition(async () => {
             try {
-              await deleteDraw(roundId);
+              unwrap(await deleteDraw(roundId));
               toast.success("Draw deleted");
               router.push(`/admin/rounds/${roundId}/draw`);
               router.refresh();

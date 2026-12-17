@@ -14,6 +14,7 @@ import {
   teamAccessTokens,
   teams,
 } from "@/db/schema";
+import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { appBaseUrl } from "@/lib/app-url";
 import { getAuthContext } from "@/lib/auth/session";
@@ -39,7 +40,7 @@ const teamSchema = z.object({
   divisionId: z.string().optional().nullable(),
   venueId: z.string().nullable().optional(),
   timeslotId: z.string().nullable().optional(),
-  name: z.string().min(1),
+  name: z.string().min(1, "Enter a name"),
   identifier: z.string().optional(),
   status: z.string().optional(),
 });
@@ -53,9 +54,9 @@ async function resolveTeamFields(data: z.infer<typeof teamSchema>) {
         where: (t, { eq: e }) => e(t.id, institutionId),
         columns: { shortName: true },
       })) ?? null;
-    if (!institution) throw new Error("Institution not found");
+    if (!institution) throw new UserError("Institution not found");
     if (!/^\d+$/.test(data.name.trim())) {
-      throw new Error("Institution teams use a numeric team number (e.g. 1)");
+      throw new UserError("Institution teams use a numeric team number (e.g. 1)");
     }
   }
   const name = data.name.trim();
@@ -71,20 +72,20 @@ function assertTeamAccess(
   institutionId: string | null
 ) {
   if (hasPermission(ctx, "teams:manage_all")) return;
-  if (!hasPermission(ctx, "teams:manage_own")) throw new Error("FORBIDDEN");
-  if (!institutionId) throw new Error("FORBIDDEN");
-  if (!canAccessInstitution(ctx, institutionId)) throw new Error("FORBIDDEN");
+  if (!hasPermission(ctx, "teams:manage_own")) throw new UserError("FORBIDDEN");
+  if (!institutionId) throw new UserError("FORBIDDEN");
+  if (!canAccessInstitution(ctx, institutionId)) throw new UserError("FORBIDDEN");
 }
 
-export const updateTeam = atomic(async (id: string, input: z.infer<typeof teamSchema>) => {
+export const updateTeam = action(atomic(async (id: string, input: z.infer<typeof teamSchema>) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   const data = teamSchema.parse(input);
 
   const team = await db.query.teams.findFirst({
     where: (t, { eq: e }) => e(t.id, id),
   });
-  if (!team) throw new Error("NOT_FOUND");
+  if (!team) throw new UserError("NOT_FOUND");
 
   assertTeamAccess(ctx, team.institutionId);
   const fields = await resolveTeamFields(data);
@@ -119,7 +120,7 @@ export const updateTeam = atomic(async (id: string, input: z.infer<typeof teamSc
   revalidatePath(`/admin/teams/${id}`);
   revalidatePath("/coordinator/teams");
   revalidatePath("/");
-});
+}));
 
 async function purgeTeam(id: string) {
   await db
@@ -140,9 +141,9 @@ async function purgeTeam(id: string) {
   await db.delete(teams).where(eq(teams.id, id));
 }
 
-export const deleteTeams = atomic(async (ids: string[]) => {
+export const deleteTeams = action(atomic(async (ids: string[]) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
 
   const unique = [...new Set(ids.filter(Boolean))];
   if (unique.length === 0) return { deleted: 0 };
@@ -165,18 +166,18 @@ export const deleteTeams = atomic(async (ids: string[]) => {
     deleted += 1;
   }
   if (deleted === 0) {
-    throw new Error("No teams were deleted — selection may be stale");
+    throw new UserError("No teams were deleted — selection may be stale");
   }
   revalidatePath("/admin/teams");
   revalidatePath("/coordinator/teams");
   return { deleted };
-});
+}));
 
-export const createTeam = atomic(async (input: z.infer<typeof teamSchema>) => {
+export const createTeam = action(atomic(async (input: z.infer<typeof teamSchema>) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   const data = teamSchema.parse(input);
-  if (!data.divisionId) throw new Error("Division is required");
+  if (!data.divisionId) throw new UserError("Division is required");
   const fields = await resolveTeamFields(data);
   assertTeamAccess(ctx, fields.institutionId);
 
@@ -184,7 +185,7 @@ export const createTeam = atomic(async (input: z.infer<typeof teamSchema>) => {
     where: (t, { eq: e }) => e(t.id, data.divisionId!),
   });
   if (!division || division.competitionId !== data.competitionId) {
-    throw new Error("Invalid division");
+    throw new UserError("Invalid division");
   }
 
   const id = createId("team");
@@ -211,20 +212,20 @@ export const createTeam = atomic(async (input: z.infer<typeof teamSchema>) => {
     revalidatePath(`/admin/institutions/${fields.institutionId}`);
   }
   return { id };
-});
+}));
 
-export const addSpeaker = atomic(async (teamId: string, name: string) => {
+export const addSpeaker = action(atomic(async (teamId: string, name: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
 
   const team = await db.query.teams.findFirst({
     where: (t, { eq: e }) => e(t.id, teamId),
   });
-  if (!team) throw new Error("NOT_FOUND");
+  if (!team) throw new UserError("NOT_FOUND");
   assertTeamAccess(ctx, team.institutionId);
 
   const trimmed = name.trim();
-  if (!trimmed) throw new Error("Speaker name required");
+  if (!trimmed) throw new UserError("Speaker name required");
 
   const id = createId("spk");
   await db.insert(speakers).values({ id, teamId, name: trimmed });
@@ -239,20 +240,20 @@ export const addSpeaker = atomic(async (teamId: string, name: string) => {
   revalidatePath(`/admin/teams/${teamId}`);
   revalidatePath("/coordinator/teams");
   return { id };
-});
+}));
 
-export const removeSpeaker = atomic(async (speakerId: string) => {
+export const removeSpeaker = action(atomic(async (speakerId: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
 
   const speaker = await db.query.speakers.findFirst({
     where: (t, { eq: e }) => e(t.id, speakerId),
   });
-  if (!speaker) throw new Error("NOT_FOUND");
+  if (!speaker) throw new UserError("NOT_FOUND");
   const team = await db.query.teams.findFirst({
     where: (t, { eq: e }) => e(t.id, speaker.teamId),
   });
-  if (!team) throw new Error("NOT_FOUND");
+  if (!team) throw new UserError("NOT_FOUND");
   assertTeamAccess(ctx, team.institutionId);
 
   await db.delete(speakers).where(eq(speakers.id, speakerId));
@@ -265,22 +266,22 @@ export const removeSpeaker = atomic(async (speakerId: string) => {
   revalidatePath("/admin/teams");
   revalidatePath(`/admin/teams/${team.id}`);
   revalidatePath("/coordinator/teams");
-});
+}));
 
 async function assertCanManageTeamTokens(teamId: string) {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
 
   const team = await db.query.teams.findFirst({
     where: (t, { eq: e }) => e(t.id, teamId),
   });
-  if (!team) throw new Error("NOT_FOUND");
+  if (!team) throw new UserError("NOT_FOUND");
   assertTeamAccess(ctx, team.institutionId);
   return { ctx, team };
 }
 
 /** Return the existing active private URL, or create one if none exists. */
-export const getOrCreateTeamAccessLink = atomic(async (
+export const getOrCreateTeamAccessLink = action(atomic(async (
   teamId: string,
   canEditSpeakers: boolean = true
 ): Promise<{ url: string; rawToken: string; created: boolean }> => {
@@ -334,16 +335,16 @@ export const getOrCreateTeamAccessLink = atomic(async (
     rawToken: raw,
     created: true,
   };
-});
+}));
 
 /** Create private URLs for every team that does not already have an active link. */
-export const generateAllTeamAccessLinks = atomic(async (): Promise<{
+export const generateAllTeamAccessLinks = action(atomic(async (): Promise<{
   created: number;
   existing: number;
   total: number;
 }> => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "teams:manage_all");
 
   const active = await db
@@ -384,10 +385,10 @@ export const generateAllTeamAccessLinks = atomic(async (): Promise<{
   revalidatePath("/admin/teams");
   revalidatePath("/admin/settings");
   return { created, existing, total: allTeams.length };
-});
+}));
 
 /** Explicitly revoke the current link and issue a new one. */
-export const regenerateTeamAccessLink = atomic(async (
+export const regenerateTeamAccessLink = action(atomic(async (
   teamId: string,
   canEditSpeakers: boolean = true
 ): Promise<{ url: string; rawToken: string }> => {
@@ -421,7 +422,7 @@ export const regenerateTeamAccessLink = atomic(async (
     url: `${appBaseUrl()}/team/${raw}`,
     rawToken: raw,
   };
-});
+}));
 
 function revalidateTeamPortal(rawToken: string, teamId: string) {
   revalidatePath(`/team/${rawToken}`);
@@ -431,15 +432,15 @@ function revalidateTeamPortal(rawToken: string, teamId: string) {
   revalidatePath(`/admin/teams/${teamId}`);
 }
 
-export const studentAddSpeaker = atomic(async (rawToken: string, name: string) => {
+export const studentAddSpeaker = action(atomic(async (rawToken: string, name: string) => {
   const token = await db.query.teamAccessTokens.findFirst({
     where: (t, { eq: e }) => e(t.tokenHash, hashToken(rawToken)),
   });
-  if (!token || token.revokedAt) throw new Error("INVALID_TOKEN");
-  if (!token.canEditSpeakers) throw new Error("FORBIDDEN");
+  if (!token || token.revokedAt) throw new UserError("INVALID_TOKEN");
+  if (!token.canEditSpeakers) throw new UserError("FORBIDDEN");
 
   const trimmed = name.trim();
-  if (!trimmed) throw new Error("Speaker name required");
+  if (!trimmed) throw new UserError("Speaker name required");
 
   const id = createId("spk");
   await db.insert(speakers).values({ id, teamId: token.teamId, name: trimmed });
@@ -451,26 +452,26 @@ export const studentAddSpeaker = atomic(async (rawToken: string, name: string) =
   });
   revalidateTeamPortal(rawToken, token.teamId);
   return { id };
-});
+}));
 
 /**
  * Remove a speaker immediately if they have never appeared on a ballot.
  * Otherwise create a pending deletion request for admin approval.
  */
-export const studentRemoveOrRequestSpeakerDeletion = atomic(async (
+export const studentRemoveOrRequestSpeakerDeletion = action(atomic(async (
   rawToken: string,
   speakerId: string
 ): Promise<{ mode: "deleted" | "requested" }> => {
   const token = await db.query.teamAccessTokens.findFirst({
     where: (t, { eq: e }) => e(t.tokenHash, hashToken(rawToken)),
   });
-  if (!token || token.revokedAt) throw new Error("INVALID_TOKEN");
-  if (!token.canEditSpeakers) throw new Error("FORBIDDEN");
+  if (!token || token.revokedAt) throw new UserError("INVALID_TOKEN");
+  if (!token.canEditSpeakers) throw new UserError("FORBIDDEN");
 
   const speaker = await db.query.speakers.findFirst({
     where: (t, { eq: e }) => e(t.id, speakerId),
   });
-  if (!speaker || speaker.teamId !== token.teamId) throw new Error("FORBIDDEN");
+  if (!speaker || speaker.teamId !== token.teamId) throw new UserError("FORBIDDEN");
 
   const [onBallot] = await db
     .select({ id: speakerScores.id })
@@ -504,7 +505,7 @@ export const studentRemoveOrRequestSpeakerDeletion = atomic(async (
     )
     .limit(1);
   if (existing) {
-    throw new Error("A deletion request is already pending for this speaker");
+    throw new UserError("A deletion request is already pending for this speaker");
   }
 
   const id = createId("sdel");
@@ -522,18 +523,18 @@ export const studentRemoveOrRequestSpeakerDeletion = atomic(async (
   });
   revalidateTeamPortal(rawToken, token.teamId);
   return { mode: "requested" };
-});
+}));
 
-export const approveSpeakerDeletion = atomic(async (requestId: string) => {
+export const approveSpeakerDeletion = action(atomic(async (requestId: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "teams:manage_all");
 
   const request = await db.query.speakerDeletionRequests.findFirst({
     where: (t, { eq: e }) => e(t.id, requestId),
   });
-  if (!request) throw new Error("NOT_FOUND");
-  if (request.status !== "pending") throw new Error("Request is not pending");
+  if (!request) throw new UserError("NOT_FOUND");
+  if (request.status !== "pending") throw new UserError("Request is not pending");
 
   const { speakerId, teamId } = request;
   // Deleting the speaker cascades the request row; audit keeps the decision.
@@ -547,18 +548,18 @@ export const approveSpeakerDeletion = atomic(async (requestId: string) => {
   });
   revalidatePath(`/admin/teams/${teamId}`);
   revalidatePath("/admin/teams");
-});
+}));
 
-export const rejectSpeakerDeletion = atomic(async (requestId: string) => {
+export const rejectSpeakerDeletion = action(atomic(async (requestId: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "teams:manage_all");
 
   const request = await db.query.speakerDeletionRequests.findFirst({
     where: (t, { eq: e }) => e(t.id, requestId),
   });
-  if (!request) throw new Error("NOT_FOUND");
-  if (request.status !== "pending") throw new Error("Request is not pending");
+  if (!request) throw new UserError("NOT_FOUND");
+  if (request.status !== "pending") throw new UserError("Request is not pending");
 
   await db
     .update(speakerDeletionRequests)
@@ -577,4 +578,4 @@ export const rejectSpeakerDeletion = atomic(async (requestId: string) => {
   });
   revalidatePath(`/admin/teams/${request.teamId}`);
   revalidatePath("/admin/teams");
-});
+}));

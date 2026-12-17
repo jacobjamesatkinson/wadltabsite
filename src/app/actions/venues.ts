@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { atomic, db } from "@/db";
 import { rooms, venues } from "@/db/schema";
+import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
@@ -12,21 +13,21 @@ import { requireAllVenues, requireVenue } from "@/lib/permissions";
 
 async function roomVenueId(roomId: string) {
   const room = await db.query.rooms.findFirst({ where: (t, { eq: e }) => e(t.id, roomId) });
-  if (!room) throw new Error("NOT_FOUND");
+  if (!room) throw new UserError("NOT_FOUND");
   return room.venueId;
 }
 
-export const createVenue = atomic(async (input: {
+export const createVenue = action(atomic(async (input: {
   name: string;
   address?: string;
   rosterDay?: string | null;
 }) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requireAllVenues(ctx);
   const data = z
     .object({
-      name: z.string().min(1),
+      name: z.string().min(1, "Enter a name"),
       address: z.string().optional(),
       rosterDay: z.string().nullable().optional(),
     })
@@ -48,20 +49,20 @@ export const createVenue = atomic(async (input: {
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
   return { id };
-});
+}));
 
-export const createRoom = atomic(async (input: {
+export const createRoom = action(atomic(async (input: {
   venueId: string;
   identifier: string;
   capacity?: number;
 }) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requireVenue(ctx, input.venueId);
   const data = z
     .object({
       venueId: z.string(),
-      identifier: z.string().min(1),
+      identifier: z.string().min(1, "Enter a room name"),
       capacity: z.number().optional(),
     })
     .parse(input);
@@ -82,9 +83,9 @@ export const createRoom = atomic(async (input: {
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
   return { id };
-});
+}));
 
-export const updateVenue = atomic(async (
+export const updateVenue = action(atomic(async (
   id: string,
   input: {
     name: string;
@@ -94,11 +95,11 @@ export const updateVenue = atomic(async (
   }
 ) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requireVenue(ctx, id);
   const data = z
     .object({
-      name: z.string().min(1),
+      name: z.string().min(1, "Enter a name"),
       address: z.string().optional(),
       status: z.string().optional(),
       rosterDay: z.string().nullable().optional(),
@@ -123,11 +124,11 @@ export const updateVenue = atomic(async (
   });
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
-});
+}));
 
-export const deleteVenue = atomic(async (id: string) => {
+export const deleteVenue = action(atomic(async (id: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requireAllVenues(ctx);
   await db.delete(rooms).where(eq(rooms.venueId, id));
   await db.delete(venues).where(eq(venues.id, id));
@@ -139,18 +140,18 @@ export const deleteVenue = atomic(async (id: string) => {
   });
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
-});
+}));
 
-export const updateRoom = atomic(async (
+export const updateRoom = action(atomic(async (
   roomId: string,
   input: { identifier: string; capacity?: number | null; available?: boolean }
 ) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requireVenue(ctx, await roomVenueId(roomId));
   const data = z
     .object({
-      identifier: z.string().min(1),
+      identifier: z.string().min(1, "Enter a room name"),
       capacity: z.number().nullable().optional(),
       available: z.boolean().optional(),
     })
@@ -172,11 +173,11 @@ export const updateRoom = atomic(async (
   });
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
-});
+}));
 
-export const deleteRoom = atomic(async (roomId: string) => {
+export const deleteRoom = action(atomic(async (roomId: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requireVenue(ctx, await roomVenueId(roomId));
   await db.delete(rooms).where(eq(rooms.id, roomId));
   await writeAudit({
@@ -187,4 +188,4 @@ export const deleteRoom = atomic(async (roomId: string) => {
   });
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
-});
+}));

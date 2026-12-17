@@ -1,3 +1,5 @@
+import { UserError } from "@/lib/action";
+
 /** Stored as 24h "HH:MM" from `<input type="time">`. */
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -15,13 +17,13 @@ export function parseTimeslotTime(value: string): string {
     let hours = Number(ampm[1]);
     const minutes = ampm[2]!;
     const period = ampm[3]!.toLowerCase();
-    if (hours < 1 || hours > 12) throw new Error("Time must be HH:MM");
+    if (hours < 1 || hours > 12) throw new UserError("Time must be HH:MM");
     if (period === "pm" && hours < 12) hours += 12;
     if (period === "am" && hours === 12) hours = 0;
     return `${String(hours).padStart(2, "0")}:${minutes}`;
   }
 
-  throw new Error("Time must be HH:MM");
+  throw new UserError("Time must be HH:MM");
 }
 
 /** Minutes from midnight for sorting. */

@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CompetitionConfig, DrawOptions, ScoreConfig } from "@/db/schema";
+import { unwrap } from "@/lib/action";
 
 export function GeneralSettingsForm({
   competitionName,
@@ -27,7 +28,7 @@ export function GeneralSettingsForm({
         e.preventDefault();
         startTransition(async () => {
           try {
-            await updateSiteCompetitionName(name);
+            unwrap(await updateSiteCompetitionName(name));
             toast.success("Competition name saved");
             router.refresh();
           } catch (err) {
@@ -76,7 +77,7 @@ export function GenerateAllTeamLinksForm() {
         onClick={() => {
           startTransition(async () => {
             try {
-              const result = await generateAllTeamAccessLinks();
+              const result = unwrap(await generateAllTeamAccessLinks());
               toast.success(
                 result.created === 0
                   ? `All ${result.total} teams already have a private URL`
@@ -154,13 +155,13 @@ export function CompetitionRulesForm({
         }
         startTransition(async () => {
           try {
-            await updateCompetitionConfig(competitionId, {
+            unwrap(await updateCompetitionConfig(competitionId, {
               ...config,
               scores,
               draw,
               panelSize,
               bye: { ...config.bye, countsAsWin: draw.byeCountsAsWin },
-            });
+            }));
             toast.success("Rules saved");
             router.refresh();
           } catch (err) {

@@ -18,6 +18,7 @@ import {
   venues,
 } from "@/db/schema";
 import type { AdjCandidate, DebateForAllocation } from "./allocate";
+import { UserError } from "@/lib/action";
 
 export type AllocationTimeslot = { id: string; startsAt: string; sortOrder: number };
 
@@ -74,11 +75,11 @@ export type AllocationData = {
 
 export async function loadAllocationData(roundId: string): Promise<AllocationData> {
   const round = await db.query.rounds.findFirst({ where: (t, { eq: e }) => e(t.id, roundId) });
-  if (!round) throw new Error("NOT_FOUND");
+  if (!round) throw new UserError("NOT_FOUND");
   const competition = await db.query.competitions.findFirst({
     where: (t, { eq: e }) => e(t.id, round.competitionId),
   });
-  if (!competition) throw new Error("NOT_FOUND");
+  if (!competition) throw new UserError("NOT_FOUND");
   const config = normalizeCompetitionConfig(competition.config);
 
   const debateRows = await db.select().from(debates).where(eq(debates.roundId, roundId));

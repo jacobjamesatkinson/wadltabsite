@@ -15,6 +15,7 @@ import {
   teams,
   venues,
 } from "@/db/schema";
+import { UserError } from "@/lib/action";
 import { formatTeamDisplayName } from "@/lib/teams/display-name";
 import type { DrawGenerationInput, DrawTeam } from "./types";
 
@@ -34,11 +35,11 @@ export async function loadDrawInput(roundId: string): Promise<DrawInputContext> 
   const round = await db.query.rounds.findFirst({
     where: (t, { eq: e }) => e(t.id, roundId),
   });
-  if (!round) throw new Error("NOT_FOUND");
+  if (!round) throw new UserError("NOT_FOUND");
   const competition = await db.query.competitions.findFirst({
     where: (t, { eq: e }) => e(t.id, round.competitionId),
   });
-  if (!competition) throw new Error("NOT_FOUND");
+  if (!competition) throw new UserError("NOT_FOUND");
   const config = normalizeCompetitionConfig(competition.config);
 
   const [

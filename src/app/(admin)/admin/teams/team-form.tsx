@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createTeam, updateTeam } from "@/app/actions/teams";
+import { unwrap } from "@/lib/action";
 import { formatTeamDisplayName } from "@/lib/teams/display-name";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
 import { Button } from "@/components/ui/button";
@@ -132,10 +133,10 @@ export function TeamForm({
                 status: editing ? status : undefined,
               };
               if (team) {
-                await updateTeam(team.id, payload);
+                unwrap(await updateTeam(team.id, payload));
                 toast.success("Team updated");
               } else {
-                await createTeam(payload);
+                unwrap(await createTeam(payload));
                 toast.success("Team created");
               }
               setOpen(false);

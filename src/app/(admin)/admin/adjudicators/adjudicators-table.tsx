@@ -7,6 +7,7 @@ import {
 } from "@/app/actions/adjudicators";
 import { DeleteButton } from "@/components/delete-button";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
+import { unwrap } from "@/lib/action";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { AdjudicatorEditForm } from "./adjudicator-form";
 
@@ -41,7 +42,7 @@ export function AdjudicatorsTable({ rows }: { rows: AdjudicatorRow[] }) {
           <DeleteButton
             confirmTitle={`Remove ${p.name}?`}
             onDelete={async () => {
-              await deleteAdjudicatorProfile(p.id);
+              unwrap(await deleteAdjudicatorProfile(p.id));
             }}
           />
         </div>
@@ -59,7 +60,7 @@ export function AdjudicatorsTable({ rows }: { rows: AdjudicatorRow[] }) {
       bulkDelete={{
         entityLabel: "adjudicator",
         onDelete: async (ids) => {
-          await deleteAdjudicatorProfiles(ids);
+          unwrap(await deleteAdjudicatorProfiles(ids));
         },
       }}
       trailingColumn={trailingColumn}

@@ -27,6 +27,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { unwrap } from "@/lib/action";
 import {
   formatDisplayDate,
   parseLocalDate,
@@ -109,12 +110,12 @@ export function RoundsManager({
           e.preventDefault();
           startTransition(async () => {
             try {
-              await addRound(
+              unwrap(await addRound(
                 competitionId,
                 name,
                 Number(number),
                 startDate
-              );
+              ));
               toast.success("Round added");
               setName("");
               setNumber(String(Number(number) + 1));
@@ -253,11 +254,11 @@ export function RoundsManager({
                         onClick={() =>
                           startTransition(async () => {
                             try {
-                              await updateRound(r.id, {
+                              unwrap(await updateRound(r.id, {
                                 name: editName,
                                 number: Number(editNumber),
                                 date: editDate,
-                              });
+                              }));
                               toast.success("Round updated");
                               setEditingId(null);
                               router.refresh();
@@ -308,7 +309,7 @@ export function RoundsManager({
                           confirmTitle={`Delete ${r.name}?`}
                           confirmDescription="This cannot be undone."
                           onDelete={async () => {
-                            await deleteRound(r.id);
+                            unwrap(await deleteRound(r.id));
                             router.refresh();
                           }}
                         />

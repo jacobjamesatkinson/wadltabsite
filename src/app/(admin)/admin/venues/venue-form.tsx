@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { unwrap } from "@/lib/action";
 
 export function VenueForm({
   venue,
@@ -63,19 +64,19 @@ export function VenueForm({
             e.preventDefault();
             try {
               if (venue) {
-                await updateVenue(venue.id, {
+                unwrap(await updateVenue(venue.id, {
                   name,
                   address,
                   status: venue.status,
                   rosterDay: rosterDay || null,
-                });
+                }));
                 toast.success("Venue updated");
               } else {
-                await createVenue({
+                unwrap(await createVenue({
                   name,
                   address,
                   rosterDay: rosterDay || null,
-                });
+                }));
                 toast.success("Venue created");
                 setName("");
                 setAddress("");

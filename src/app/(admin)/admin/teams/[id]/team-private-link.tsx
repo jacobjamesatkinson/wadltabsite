@@ -8,6 +8,7 @@ import {
 } from "@/app/actions/teams";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { unwrap } from "@/lib/action";
 
 export function TeamPrivateLink({
   teamId,
@@ -62,7 +63,7 @@ export function TeamPrivateLink({
             onClick={() =>
               startTransition(async () => {
                 try {
-                  const result = await getOrCreateTeamAccessLink(teamId, true);
+                  const result = unwrap(await getOrCreateTeamAccessLink(teamId, true));
                   setUrl(result.url);
                   copy(result.url);
                 } catch (err) {
@@ -89,7 +90,7 @@ export function TeamPrivateLink({
                   return;
                 }
                 try {
-                  const result = await regenerateTeamAccessLink(teamId, true);
+                  const result = unwrap(await regenerateTeamAccessLink(teamId, true));
                   setUrl(result.url);
                   copy(result.url);
                   toast.success("New private link created");

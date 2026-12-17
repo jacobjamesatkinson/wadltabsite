@@ -10,19 +10,20 @@ import {
   divisions,
   rounds,
 } from "@/db/schema";
+import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
 import { requirePermission } from "@/lib/permissions";
 
-export async function addRound(
+export const addRound = action(async (
   competitionId: string,
   name: string,
   number: number,
   startDate: string
-) {
+) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
 
   const { requireMondayStart } = await import("@/lib/roster/dates");
@@ -48,15 +49,19 @@ export async function addRound(
   revalidatePath("/admin/rounds", "layout");
   revalidatePath("/admin");
   return { id };
-}
+});
 
 /** Update the singleton site competition display name. */
-export async function updateSiteCompetitionName(name: string) {
+export const updateSiteCompetitionName = action(async (name: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
 
-  const trimmed = z.string().min(2).max(200).parse(name.trim());
+  const trimmed = z
+    .string()
+    .min(2, "Enter a name of at least 2 characters")
+    .max(200, "Keep the name to 200 characters")
+    .parse(name.trim());
   const { ensureSiteCompetition } = await import("@/lib/competition");
   const competition = await ensureSiteCompetition();
 
@@ -77,16 +82,16 @@ export async function updateSiteCompetitionName(name: string) {
   revalidatePath("/admin/settings");
   revalidatePath("/admin");
   revalidatePath("/");
-}
+});
 
-export async function deleteRound(roundId: string) {
+export const deleteRound = action(async (roundId: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
   const round = await db.query.rounds.findFirst({
     where: (t, { eq: e }) => e(t.id, roundId),
   });
-  if (!round) throw new Error("NOT_FOUND");
+  if (!round) throw new UserError("NOT_FOUND");
   await db.delete(rounds).where(eq(rounds.id, roundId));
   await writeAudit({
     actorId: ctx.userId,
@@ -99,19 +104,19 @@ export async function deleteRound(roundId: string) {
   revalidatePath("/admin/settings/rounds");
   revalidatePath("/admin/rounds", "layout");
   revalidatePath("/admin");
-}
+});
 
-export async function updateRound(
+export const updateRound = action(async (
   roundId: string,
   input: { name: string; number: number; date: string }
-) {
+) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
   const round = await db.query.rounds.findFirst({
     where: (t, { eq: e }) => e(t.id, roundId),
   });
-  if (!round) throw new Error("NOT_FOUND");
+  if (!round) throw new UserError("NOT_FOUND");
 
   const { requireMondayStart } = await import("@/lib/roster/dates");
   const monday = requireMondayStart(input.date);
@@ -135,7 +140,7 @@ export async function updateRound(
   revalidatePath("/admin/settings/rounds");
   revalidatePath(`/admin/rounds/${roundId}/availability`);
   revalidatePath("/admin");
-}
+});
 
 function normalizeChipColor(value: string | null | undefined): string | null {
   if (value == null) return null;
@@ -143,19 +148,19 @@ function normalizeChipColor(value: string | null | undefined): string | null {
   if (!trimmed) return null;
   const hex = trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
   if (!/^#[0-9A-Fa-f]{3}([0-9A-Fa-f]{3})?$/.test(hex)) {
-    throw new Error("Chip colour must be a hex value like #3B82F6");
+    throw new UserError("Chip colour must be a hex value like #3B82F6");
   }
   return hex.toUpperCase();
 }
 
-export async function createDivision(input: {
+export const createDivision = action(async (input: {
   competitionId: string;
   name: string;
   sortOrder?: number;
   chipColor?: string | null;
-}) {
+}) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
 
   const existing = await db.query.divisions.findMany({
@@ -186,24 +191,24 @@ export async function createDivision(input: {
   revalidatePath("/admin/settings/divisions");
   revalidatePath("/");
   return { id };
-}
+});
 
-export async function updateDivision(
+export const updateDivision = action(async (
   divisionId: string,
   input: {
     name?: string;
     sortOrder?: number;
     chipColor?: string | null;
   }
-) {
+) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
 
   const division = await db.query.divisions.findFirst({
     where: (t, { eq: e }) => e(t.id, divisionId),
   });
-  if (!division) throw new Error("NOT_FOUND");
+  if (!division) throw new UserError("NOT_FOUND");
 
   const patch: {
     name?: string;
@@ -213,12 +218,12 @@ export async function updateDivision(
 
   if (input.name !== undefined) {
     const name = input.name.trim();
-    if (!name) throw new Error("Division name required");
+    if (!name) throw new UserError("Division name required");
     patch.name = name;
   }
   if (input.sortOrder !== undefined) {
     if (!Number.isFinite(input.sortOrder)) {
-      throw new Error("Sort order must be a number");
+      throw new UserError("Sort order must be a number");
     }
     patch.sortOrder = Math.trunc(input.sortOrder);
   }
@@ -238,23 +243,23 @@ export async function updateDivision(
   });
   revalidatePath("/admin/settings/divisions");
   revalidatePath("/");
-}
+});
 
-export async function deleteDivision(divisionId: string) {
+export const deleteDivision = action(async (divisionId: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
 
   const division = await db.query.divisions.findFirst({
     where: (t, { eq: e }) => e(t.id, divisionId),
   });
-  if (!division) throw new Error("NOT_FOUND");
+  if (!division) throw new UserError("NOT_FOUND");
 
   const linkedTeam = await db.query.teams.findFirst({
     where: (t, { eq: e }) => e(t.divisionId, divisionId),
   });
   if (linkedTeam) {
-    throw new Error("Cannot delete a division that still has teams");
+    throw new UserError("Cannot delete a division that still has teams");
   }
 
   await db.delete(divisions).where(eq(divisions.id, divisionId));
@@ -266,14 +271,14 @@ export async function deleteDivision(divisionId: string) {
   });
   revalidatePath("/admin/settings/divisions");
   revalidatePath("/");
-}
+});
 
-export async function updateCompetitionConfig(
+export const updateCompetitionConfig = action(async (
   id: string,
   config: CompetitionConfig
-) {
+) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "competitions:manage");
   await db
     .update(competitions)
@@ -288,4 +293,4 @@ export async function updateCompetitionConfig(
   });
   revalidatePath(`/admin/competitions/${id}`);
   revalidatePath("/admin/settings");
-}
+});

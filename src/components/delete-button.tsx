@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { unwrap } from "@/lib/action";
 
 export function DeleteButton({
   label = "Delete",
@@ -25,7 +26,7 @@ export function DeleteButton({
   label?: string;
   confirmTitle?: string;
   confirmDescription?: string;
-  onDelete: () => Promise<void>;
+  onDelete: () => Promise<void | { error: string }>;
   redirectTo?: string;
 }) {
   const router = useRouter();
@@ -48,7 +49,7 @@ export function DeleteButton({
             variant="destructive"
             onClick={async () => {
               try {
-                await onDelete();
+                unwrap(await onDelete());
                 toast.success("Deleted");
                 if (redirectTo) router.push(redirectTo);
                 else router.refresh();

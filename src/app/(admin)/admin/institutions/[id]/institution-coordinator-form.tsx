@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { unwrap } from "@/lib/action";
 
 type UserOpt = { id: string; name: string; email: string };
 
@@ -86,16 +87,16 @@ export function InstitutionCoordinatorForm({
             try {
               if (mode === "assign") {
                 if (!userId) throw new Error("Select a user");
-                await assignCoordinatorInstitution(userId, institutionId);
+                unwrap(await assignCoordinatorInstitution(userId, institutionId));
                 toast.success("Coordinator assigned");
               } else {
-                await createAccount({
+                unwrap(await createAccount({
                   name,
                   email,
                   password,
                   role: "coordinator",
                   institutionIds: [institutionId],
-                });
+                }));
                 toast.success("Coordinator account created");
               }
               setOpen(false);

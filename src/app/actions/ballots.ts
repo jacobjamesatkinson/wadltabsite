@@ -11,6 +11,7 @@ import {
   speakerScores,
   speakers,
 } from "@/db/schema";
+import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { toHundredths, validateBallot } from "@/lib/ballots/validate";
@@ -55,16 +56,16 @@ function revalidateResults(roundId: string) {
 
 async function loadDebateContext(debateId: string) {
   const debate = await db.query.debates.findFirst({ where: (t, { eq: e }) => e(t.id, debateId) });
-  if (!debate) throw new Error("NOT_FOUND");
+  if (!debate) throw new UserError("NOT_FOUND");
   if (!debate.affirmativeTeamId || !debate.negativeTeamId) {
-    throw new Error("This debate is missing a team — fix the matchups first");
+    throw new UserError("This debate is missing a team — fix the matchups first");
   }
   const round = await db.query.rounds.findFirst({ where: (t, { eq: e }) => e(t.id, debate.roundId) });
-  if (!round) throw new Error("NOT_FOUND");
+  if (!round) throw new UserError("NOT_FOUND");
   const competition = await db.query.competitions.findFirst({
     where: (t, { eq: e }) => e(t.id, round.competitionId),
   });
-  if (!competition) throw new Error("NOT_FOUND");
+  if (!competition) throw new UserError("NOT_FOUND");
   return { debate, round, config: normalizeCompetitionConfig(competition.config) };
 }
 
@@ -74,7 +75,7 @@ async function assertCanEnterBallot(
   debate: { id: string; venueId: string | null }
 ) {
   const canReview = canReviewBallots(ctx, debate.venueId);
-  if (!hasPermission(ctx, "ballots:submit") && !canReview) throw new Error("FORBIDDEN");
+  if (!hasPermission(ctx, "ballots:submit") && !canReview) throw new UserError("FORBIDDEN");
   if (canReview) return { canReview: true as const };
 
   const profile = await db.query.adjudicatorProfiles.findFirst({
@@ -85,7 +86,7 @@ async function assertCanEnterBallot(
         where: (t, { and: a, eq: e }) => a(e(t.debateId, debate.id), e(t.adjudicatorId, profile.id)),
       })
     : null;
-  if (!assignment) throw new Error("You are not allocated to this debate");
+  if (!assignment) throw new UserError("You are not allocated to this debate");
   return { canReview: false as const };
 }
 
@@ -95,9 +96,9 @@ async function assertCanEnterBallot(
  * debates they are allocated to; admins/HA can enter for any debate and may
  * confirm in the same step.
  */
-export const submitBallot = atomic(async (input: SubmitBallotInput) => {
+export const submitBallot = action(atomic(async (input: SubmitBallotInput) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
 
   const data = submitSchema.parse(input);
   const { debate, round, config } = await loadDebateContext(data.debateId);
@@ -115,12 +116,12 @@ export const submitBallot = atomic(async (input: SubmitBallotInput) => {
   );
   if (!validation.ok) {
     const first = validation.errors[0] ?? Object.values(validation.fieldErrors)[0];
-    throw new Error(first ?? "Ballot is invalid");
+    throw new UserError(first ?? "Ballot is invalid");
   }
 
   const existing = await db.select().from(ballots).where(eq(ballots.debateId, debate.id));
   if (existing.some((b) => b.status === "accepted" && !b.discarded) && !canReview) {
-    throw new Error("A confirmed ballot already exists for this debate");
+    throw new UserError("A confirmed ballot already exists for this debate");
   }
   const version = Math.max(0, ...existing.map((b) => b.version)) + 1;
 
@@ -178,22 +179,22 @@ export const submitBallot = atomic(async (input: SubmitBallotInput) => {
   });
 
   if (data.confirm && canReview) {
-    await confirmBallot(id);
+    await confirmBallotInner(id);
   }
 
   revalidateResults(round.id);
   return { id, version, needsReview, confirmed: Boolean(data.confirm && canReview) };
-});
+}));
 
 /** Confirm a ballot: it becomes the debate's result; other versions are discarded. */
-export const confirmBallot = atomic(async (ballotId: string) => {
+const confirmBallotInner = atomic(async (ballotId: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   const ballot = await db.query.ballots.findFirst({ where: (t, { eq: e }) => e(t.id, ballotId) });
-  if (!ballot) throw new Error("NOT_FOUND");
-  if (ballot.discarded) throw new Error("This ballot was discarded");
+  if (!ballot) throw new UserError("NOT_FOUND");
+  if (ballot.discarded) throw new UserError("This ballot was discarded");
   const { debate, round } = await loadDebateContext(ballot.debateId);
-  if (!canReviewBallots(ctx, debate.venueId)) throw new Error("FORBIDDEN");
+  if (!canReviewBallots(ctx, debate.venueId)) throw new UserError("FORBIDDEN");
 
   await db
     .update(ballots)
@@ -233,15 +234,16 @@ export const confirmBallot = atomic(async (ballotId: string) => {
   revalidateResults(round.id);
   return { laterDrawWarning };
 });
+export const confirmBallot = action(confirmBallotInner);
 
 /** Discard a ballot version. If it was the confirmed result, the debate reopens. */
-export const discardBallot = atomic(async (ballotId: string, notes?: string) => {
+export const discardBallot = action(atomic(async (ballotId: string, notes?: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   const ballot = await db.query.ballots.findFirst({ where: (t, { eq: e }) => e(t.id, ballotId) });
-  if (!ballot) throw new Error("NOT_FOUND");
+  if (!ballot) throw new UserError("NOT_FOUND");
   const { debate, round } = await loadDebateContext(ballot.debateId);
-  if (!canReviewBallots(ctx, debate.venueId)) throw new Error("FORBIDDEN");
+  if (!canReviewBallots(ctx, debate.venueId)) throw new UserError("FORBIDDEN");
 
   const wasConfirmed = ballot.status === "accepted" && !ballot.discarded;
   await db
@@ -261,34 +263,34 @@ export const discardBallot = atomic(async (ballotId: string, notes?: string) => 
     details: { debateId: debate.id, wasConfirmed, notes },
   });
   revalidateResults(round.id);
-});
+}));
 
 /**
  * Create a speaker on a team while entering a ballot. Allowed for anyone who
  * may submit a ballot for this debate (allocated adjudicator or reviewer).
  */
-export const addSpeakerFromBallot = atomic(async (input: {
+export const addSpeakerFromBallot = action(atomic(async (input: {
   debateId: string;
   teamId: string;
   name: string;
 }) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
 
   const { debate, round } = await loadDebateContext(input.debateId);
   await assertCanEnterBallot(ctx, debate);
 
   if (input.teamId !== debate.affirmativeTeamId && input.teamId !== debate.negativeTeamId) {
-    throw new Error("That team is not in this debate");
+    throw new UserError("That team is not in this debate");
   }
 
   const team = await db.query.teams.findFirst({
     where: (t, { eq: e }) => e(t.id, input.teamId),
   });
-  if (!team) throw new Error("NOT_FOUND");
+  if (!team) throw new UserError("NOT_FOUND");
 
   const trimmed = input.name.trim();
-  if (!trimmed) throw new Error("Speaker name required");
+  if (!trimmed) throw new UserError("Speaker name required");
 
   const id = createId("spk");
   await db.insert(speakers).values({ id, teamId: team.id, name: trimmed });
@@ -304,4 +306,4 @@ export const addSpeakerFromBallot = atomic(async (input: {
   revalidatePath(`/admin/rounds/${round.id}/results`);
   revalidatePath(`/adjudicator/ballots/${debate.id}`);
   return { id, name: trimmed };
-});
+}));

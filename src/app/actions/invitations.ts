@@ -5,6 +5,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { atomic, db } from "@/db";
 import { invitations } from "@/db/schema";
+import { action, UserError } from "@/lib/action";
 import { insertAccount } from "@/lib/accounts";
 import { appBaseUrl } from "@/lib/app-url";
 import { writeAudit } from "@/lib/audit";
@@ -14,7 +15,7 @@ import { requirePermission } from "@/lib/permissions";
 import { generateRawToken, hashToken } from "@/lib/tokens";
 import type { AppRole } from "@/lib/permissions/types";
 
-export const createInvitation = atomic(async (input: {
+export const createInvitation = action(atomic(async (input: {
   email: string;
   role: AppRole;
   institutionId?: string;
@@ -22,12 +23,12 @@ export const createInvitation = atomic(async (input: {
   venueId?: string;
 }) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
 
   const data = z
     .object({
-      email: z.string().email(),
+      email: z.string().email("Enter a valid email address"),
       role: z.enum(["admin", "coordinator", "adjudicator", "head_adjudicator"]),
       institutionId: z.string().optional(),
       competitionId: z.string().optional(),
@@ -37,13 +38,13 @@ export const createInvitation = atomic(async (input: {
   const email = data.email.toLowerCase();
 
   if (data.role === "coordinator" && !data.institutionId) {
-    throw new Error("Choose an institution for a coordinator");
+    throw new UserError("Choose an institution for a coordinator");
   }
   const existingUser = await db.query.user.findFirst({
     where: (t, { eq: e }) => e(t.email, email),
   });
   if (existingUser) {
-    throw new Error("That email already has an account — add the role under Manage");
+    throw new UserError("That email already has an account — add the role under Manage");
   }
 
   const raw = generateRawToken();
@@ -73,7 +74,7 @@ export const createInvitation = atomic(async (input: {
 
   revalidatePath("/admin/accounts");
   return { id, inviteUrl: `${appBaseUrl()}/login?invite=${raw}` };
-});
+}));
 
 const acceptSchema = z.object({
   token: z.string().min(1),
@@ -82,14 +83,10 @@ const acceptSchema = z.object({
 });
 
 /** Public: create the invited account. The unguessable token is the authorisation. */
-export const acceptInvitation = atomic(async (
+export const acceptInvitation = action(atomic(async (
   input: z.infer<typeof acceptSchema>
-): Promise<{ email: string } | { error: string }> => {
-  const parsed = acceptSchema.safeParse(input);
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Check the form and try again" };
-  }
-  const { token, name, password } = parsed.data;
+): Promise<{ email: string }> => {
+  const { token, name, password } = acceptSchema.parse(input);
 
   const usable = and(
     eq(invitations.tokenHash, hashToken(token)),
@@ -97,12 +94,12 @@ export const acceptInvitation = atomic(async (
     gt(invitations.expiresAt, new Date())
   );
   const [pending] = await db.select().from(invitations).where(usable);
-  if (!pending) return { error: "This invitation has expired or was already used" };
+  if (!pending) throw new UserError("This invitation has expired or was already used");
 
   const taken = await db.query.user.findFirst({
     where: (t, { eq: e }) => e(t.email, pending.email),
   });
-  if (taken) return { error: "That email already has an account — sign in instead" };
+  if (taken) throw new UserError("That email already has an account — sign in instead");
 
   // Claim it in the same statement that checks it, so a link works once.
   const [invitation] = await db
@@ -110,7 +107,7 @@ export const acceptInvitation = atomic(async (
     .set({ acceptedAt: new Date() })
     .where(usable)
     .returning();
-  if (!invitation) return { error: "This invitation has expired or was already used" };
+  if (!invitation) throw new UserError("This invitation has expired or was already used");
 
   const userId = await insertAccount({
     name,
@@ -129,4 +126,4 @@ export const acceptInvitation = atomic(async (
   });
   revalidatePath("/admin/accounts");
   return { email: invitation.email };
-});
+}));

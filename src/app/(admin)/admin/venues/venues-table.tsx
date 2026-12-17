@@ -4,6 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { deleteRoom, deleteVenue } from "@/app/actions/venues";
 import { DeleteButton } from "@/components/delete-button";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
+import { unwrap } from "@/lib/action";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { RoomEditButton, RoomForm } from "./room-form";
 import { VenueForm } from "./venue-form";
@@ -49,7 +50,7 @@ export function VenuesTable({
           />
           <DeleteButton
             onDelete={async () => {
-              await deleteRoom(r.id);
+              unwrap(await deleteRoom(r.id));
             }}
           />
         </div>
@@ -80,7 +81,7 @@ export function VenuesTable({
                 confirmTitle={`Delete ${v.name}?`}
                 confirmDescription="Rooms in this venue will also be deleted."
                 onDelete={async () => {
-                  await deleteVenue(v.id);
+                  unwrap(await deleteVenue(v.id));
                 }}
               />
               <RoomForm venueId={v.id} />

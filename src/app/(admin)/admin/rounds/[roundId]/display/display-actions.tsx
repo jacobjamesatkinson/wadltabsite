@@ -6,6 +6,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import { releaseDraw, unreleaseDraw } from "@/app/actions/draws";
 import { Button } from "@/components/ui/button";
+import { unwrap } from "@/lib/action";
 
 export function DisplayActions({
   roundId,
@@ -22,7 +23,7 @@ export function DisplayActions({
   const run = (label: string, fn: () => Promise<unknown>) =>
     startTransition(async () => {
       try {
-        await fn();
+        unwrap(await fn());
         toast.success(label);
         router.refresh();
       } catch (err) {

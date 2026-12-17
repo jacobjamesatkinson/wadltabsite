@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { atomic, db, ensureDbReady } from "./index";
 import { institutions } from "./schema";
@@ -49,5 +50,16 @@ describe("atomic", () => {
     ).rejects.toThrow("boom");
     expect(await ids()).toEqual(["a", "b"]);
     expect(await audited()).not.toContain("c");
+  });
+  it("rolls back and returns the message when an action fails after a write", async () => {
+    const save = action(
+      atomic(async () => {
+        await addInstitution("d");
+        throw new UserError("Choose an institution");
+      })
+    );
+    expect(await save()).toEqual({ error: "Choose an institution" });
+    expect(await ids()).toEqual(["a", "b"]);
+    expect(await audited()).not.toContain("d");
   });
 });

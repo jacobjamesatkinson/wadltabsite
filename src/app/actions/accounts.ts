@@ -13,6 +13,7 @@ import {
   user,
   userRoles,
 } from "@/db/schema";
+import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { insertAccount } from "@/lib/accounts";
@@ -21,9 +22,9 @@ import { requirePermission } from "@/lib/permissions";
 import type { AppRole } from "@/lib/permissions/types";
 
 const createUserSchema = z.object({
-  name: z.string().min(1),
-  email: z.string().email(),
-  password: z.string().min(8),
+  name: z.string().min(1, "Enter a name"),
+  email: z.string().email("Enter a valid email address"),
+  password: z.string().min(8, "Use at least 8 characters for the password"),
   role: z.enum(["admin", "coordinator", "adjudicator", "head_adjudicator"]),
   institutionIds: z.array(z.string()).optional().default([]),
   venueId: z.string().nullable().optional(),
@@ -51,20 +52,20 @@ async function upsertCredentialPassword(userId: string, password: string) {
   }
 }
 
-export const createAccount = atomic(async (input: z.input<typeof createUserSchema>) => {
+export const createAccount = action(atomic(async (input: z.input<typeof createUserSchema>) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
   const data = createUserSchema.parse(input);
 
   if (data.role === "coordinator" && data.institutionIds.length === 0) {
-    throw new Error("Assign at least one institution for a coordinator");
+    throw new UserError("Assign at least one institution for a coordinator");
   }
 
   const existing = await db.query.user.findFirst({
     where: (t, { eq: e }) => e(t.email, data.email.toLowerCase()),
   });
-  if (existing) throw new Error("A user with that email already exists");
+  if (existing) throw new UserError("A user with that email already exists");
 
   const userId = await insertAccount(data);
 
@@ -82,17 +83,17 @@ export const createAccount = atomic(async (input: z.input<typeof createUserSchem
     revalidatePath(`/admin/institutions/${institutionId}`);
   }
   return { id: userId };
-});
+}));
 
-export const setUserPassword = atomic(async (userId: string, password: string) => {
+export const setUserPassword = action(atomic(async (userId: string, password: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
-  const data = z.object({ password: z.string().min(8) }).parse({ password });
+  const data = z.object({ password: z.string().min(8, "Use at least 8 characters for the password") }).parse({ password });
   const existing = await db.query.user.findFirst({
     where: (t, { eq: e }) => e(t.id, userId),
   });
-  if (!existing) throw new Error("NOT_FOUND");
+  if (!existing) throw new UserError("NOT_FOUND");
   await upsertCredentialPassword(userId, data.password);
   await writeAudit({
     actorId: ctx.userId,
@@ -101,11 +102,11 @@ export const setUserPassword = atomic(async (userId: string, password: string) =
     entityId: userId,
   });
   revalidatePath("/admin/accounts");
-});
+}));
 
-export const updateUserStatus = atomic(async (userId: string, status: "active" | "disabled") => {
+export const updateUserStatus = action(atomic(async (userId: string, status: "active" | "disabled") => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
   await db
     .update(user)
@@ -119,17 +120,17 @@ export const updateUserStatus = atomic(async (userId: string, status: "active" |
     details: { status },
   });
   revalidatePath("/admin/accounts");
-});
+}));
 
-export const updateUserProfile = atomic(async (
+export const updateUserProfile = action(atomic(async (
   userId: string,
   input: { name: string; email: string }
 ) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
   const data = z
-    .object({ name: z.string().min(1), email: z.string().email() })
+    .object({ name: z.string().min(1, "Enter a name"), email: z.string().email("Enter a valid email address") })
     .parse(input);
   await db
     .update(user)
@@ -147,20 +148,20 @@ export const updateUserProfile = atomic(async (
     details: data,
   });
   revalidatePath("/admin/accounts");
-});
+}));
 
-export const assignCoordinatorInstitution = atomic(async (
+const assignCoordinatorInstitutionInner = atomic(async (
   userId: string,
   institutionId: string
 ) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
 
   const target = await db.query.user.findFirst({
     where: (t, { eq: e }) => e(t.id, userId),
   });
-  if (!target) throw new Error("NOT_FOUND");
+  if (!target) throw new UserError("NOT_FOUND");
 
   const existingRole = await db.query.userRoles.findFirst({
     where: (t, { and: a, eq: e }) =>
@@ -199,13 +200,14 @@ export const assignCoordinatorInstitution = atomic(async (
   revalidatePath("/admin/institutions");
   revalidatePath(`/admin/institutions/${institutionId}`);
 });
+export const assignCoordinatorInstitution = action(assignCoordinatorInstitutionInner);
 
-export const removeCoordinatorInstitution = atomic(async (
+export const removeCoordinatorInstitution = action(atomic(async (
   userId: string,
   institutionId: string
 ) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
 
   await db
@@ -236,9 +238,9 @@ export const removeCoordinatorInstitution = atomic(async (
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/institutions");
   revalidatePath(`/admin/institutions/${institutionId}`);
-});
+}));
 
-export const addUserRole = atomic(async (
+export const addUserRole = action(atomic(async (
   userId: string,
   role: AppRole,
   institutionId?: string,
@@ -246,12 +248,12 @@ export const addUserRole = atomic(async (
   venueId?: string
 ) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
 
   if (role === "coordinator") {
-    if (!institutionId) throw new Error("Institution required for coordinator");
-    await assignCoordinatorInstitution(userId, institutionId);
+    if (!institutionId) throw new UserError("Institution required for coordinator");
+    await assignCoordinatorInstitutionInner(userId, institutionId);
     return;
   }
 
@@ -260,7 +262,7 @@ export const addUserRole = atomic(async (
     where: (t, { and: a, eq: e }) => a(e(t.userId, userId), e(t.role, role)),
   });
   if (roleVenueId && held.some((r) => !r.venueId)) {
-    throw new Error("Already covers every venue — remove that role before limiting to one");
+    throw new UserError("Already covers every venue — remove that role before limiting to one");
   }
   if (!held.some((r) => r.venueId === roleVenueId)) {
     await db.insert(userRoles).values({
@@ -291,16 +293,16 @@ export const addUserRole = atomic(async (
   });
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/adjudicators");
-});
+}));
 
-export const removeUserRole = atomic(async (roleId: string) => {
+export const removeUserRole = action(atomic(async (roleId: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
   const role = await db.query.userRoles.findFirst({
     where: (t, { eq: e }) => e(t.id, roleId),
   });
-  if (!role) throw new Error("NOT_FOUND");
+  if (!role) throw new UserError("NOT_FOUND");
   await db.delete(userRoles).where(eq(userRoles.id, roleId));
   if (role.role === "coordinator" && role.institutionId) {
     await db
@@ -320,13 +322,13 @@ export const removeUserRole = atomic(async (roleId: string) => {
     details: { userId: role.userId, role: role.role },
   });
   revalidatePath("/admin/accounts");
-});
+}));
 
-export const deleteAccount = atomic(async (userId: string) => {
+export const deleteAccount = action(atomic(async (userId: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
-  if (userId === ctx.userId) throw new Error("Cannot delete your own account");
+  if (userId === ctx.userId) throw new UserError("Cannot delete your own account");
 
   await db.delete(adjudicatorProfiles).where(eq(adjudicatorProfiles.userId, userId));
   await db.delete(institutionMemberships).where(eq(institutionMemberships.userId, userId));
@@ -341,11 +343,11 @@ export const deleteAccount = atomic(async (userId: string) => {
   });
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/adjudicators");
-});
+}));
 
-export const deleteInvitation = atomic(async (id: string) => {
+export const deleteInvitation = action(atomic(async (id: string) => {
   const ctx = await getAuthContext();
-  if (!ctx) throw new Error("UNAUTHORIZED");
+  if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
   await db.delete(invitations).where(eq(invitations.id, id));
   await writeAudit({
@@ -355,4 +357,4 @@ export const deleteInvitation = atomic(async (id: string) => {
     entityId: id,
   });
   revalidatePath("/admin/accounts");
-});
+}));
