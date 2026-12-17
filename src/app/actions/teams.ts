@@ -281,7 +281,7 @@ async function assertCanManageTeamTokens(teamId: string) {
 }
 
 /** Return the existing active private URL, or create one if none exists. */
-export const getOrCreateTeamAccessLink = action(atomic(async (
+const getOrCreateTeamAccessLinkInner = atomic(async (
   teamId: string,
   canEditSpeakers: boolean = true
 ): Promise<{ url: string; rawToken: string; created: boolean }> => {
@@ -335,7 +335,8 @@ export const getOrCreateTeamAccessLink = action(atomic(async (
     rawToken: raw,
     created: true,
   };
-}));
+});
+export const getOrCreateTeamAccessLink = action(getOrCreateTeamAccessLinkInner);
 
 /** Create private URLs for every team that does not already have an active link. */
 export const generateAllTeamAccessLinks = action(atomic(async (): Promise<{
@@ -371,7 +372,7 @@ export const generateAllTeamAccessLinks = action(atomic(async (): Promise<{
       existing += 1;
       continue;
     }
-    await getOrCreateTeamAccessLink(team.id, true);
+    await getOrCreateTeamAccessLinkInner(team.id, true);
     created += 1;
   }
 
