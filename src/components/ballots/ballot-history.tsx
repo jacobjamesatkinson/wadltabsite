@@ -1,4 +1,4 @@
-import { Card } from "antd";
+import { Card } from "@/components/antd";
 import type { BallotDebate } from "@/lib/ballots/load";
 import { cn } from "@/lib/utils";
 

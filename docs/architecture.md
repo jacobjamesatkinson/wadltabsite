@@ -5,7 +5,7 @@
 | Layer | Choice |
 |-------|--------|
 | App | Next.js 15 App Router, TypeScript, React Server Components |
-| UI | Tailwind CSS v4 + shadcn/ui + Lucide |
+| UI | Ant Design 6 (theme in `src/lib/theme.ts`); Tailwind CSS v4 for layout utilities only |
 | Auth | Better Auth (email/password + optional Google OAuth) |
 | ORM | Drizzle ORM |
 | Database | PostgreSQL in Docker/production; embedded **PGlite** for local/dev without Docker (`DATABASE_URL=pglite`) |
@@ -23,7 +23,7 @@
 src/
   app/                  # Route groups: (admin), (coordinator), (adjudicator), (ha), public, team/[token]
   app/actions/          # Server Actions with permission checks
-  components/           # Shell, tables, shadcn UI
+  components/           # Shell, tables, shared Ant Design pieces
   db/                   # Schema, migrations, seed, migrate
   lib/auth/             # Better Auth server + client + session helpers
   lib/permissions/      # Role/scope enforcement

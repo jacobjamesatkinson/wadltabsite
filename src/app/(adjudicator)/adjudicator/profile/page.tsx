@@ -1,4 +1,4 @@
-import { Card, Descriptions } from "antd";
+import { Card, Descriptions } from "@/components/antd";
 import { PageHeader } from "@/components/page-header";
 import { requireAuth } from "@/lib/auth/session";
 import { db } from "@/db";

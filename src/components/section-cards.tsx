@@ -1,4 +1,4 @@
-import { Card, Statistic, Tag } from "antd";
+import { Card, Statistic, Tag } from "@/components/antd";
 
 export type StatCard = {
   label: string;

@@ -1,4 +1,4 @@
-import { Alert } from "antd";
+import { Alert } from "@/components/antd";
 import { LinkButton } from "@/components/link-button";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";

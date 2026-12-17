@@ -1,4 +1,4 @@
-import { Tag } from "antd";
+import { Tag } from "@/components/antd";
 import { PageHeader } from "@/components/page-header";
 import { StaticTable } from "@/components/static-table";
 import { loadTeamPortal, loadTeamPortalResults } from "@/lib/team-portal/load";

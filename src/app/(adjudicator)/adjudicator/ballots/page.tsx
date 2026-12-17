@@ -1,4 +1,4 @@
-import { Card, Tag } from "antd";
+import { Card, Tag } from "@/components/antd";
 import { LinkButton } from "@/components/link-button";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";

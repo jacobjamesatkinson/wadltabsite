@@ -1,6 +1,6 @@
 import { RoundNav } from "@/components/round-nav";
 import { EmptyNote } from "@/components/empty-note";
-import { Card } from "antd";
+import { Card } from "@/components/antd";
 import { LinkTabs } from "@/components/link-tabs";
 import { asc } from "drizzle-orm";
 import { db } from "@/db";

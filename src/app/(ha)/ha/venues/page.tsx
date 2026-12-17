@@ -1,4 +1,4 @@
-import { Card, Tag } from "antd";
+import { Card, Tag } from "@/components/antd";
 import { db } from "@/db";
 import { requireAuth } from "@/lib/auth/session";
 import { canManageVenue } from "@/lib/permissions";

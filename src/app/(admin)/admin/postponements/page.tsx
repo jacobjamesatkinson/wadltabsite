@@ -1,4 +1,4 @@
-import { Tag } from "antd";
+import { Tag } from "@/components/antd";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";

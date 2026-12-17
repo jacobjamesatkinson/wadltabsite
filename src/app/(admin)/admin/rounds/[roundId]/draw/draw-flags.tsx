@@ -1,4 +1,4 @@
-import { Tag } from "antd";
+import { Tag } from "@/components/antd";
 import type { DebateFlag } from "@/db/schema";
 import { cn } from "@/lib/utils";
 

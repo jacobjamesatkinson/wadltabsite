@@ -1,4 +1,4 @@
-import { Alert } from "antd";
+import { Alert } from "@/components/antd";
 import Link from "next/link";
 import { StatStrip } from "@/components/stat-strip";
 import type { DrawIssue, DrawReport } from "@/lib/draw";

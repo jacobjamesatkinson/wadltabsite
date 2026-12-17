@@ -2,7 +2,6 @@ import type {
   Column,
   ColumnFilter,
   RowData,
-  SortingState,
   Table,
 } from "@tanstack/react-table";
 
@@ -14,7 +13,6 @@ import type {
   FilterVariant,
 } from "@/lib/data-table-types";
 
-import { formatDate } from "@/lib/format";
 
 export const FILTER_VARIANTS = [
   "text",
@@ -125,71 +123,10 @@ const FILTER_OPERATORS_BY_VARIANT: Record<
   multiSelect: MULTI_SELECT_OPERATORS,
 };
 
-function getColumnVar(columnId: string, property: "size" | "offset") {
-  const name = columnId.replace(
-    /[^a-zA-Z0-9-]/g,
-    (char) => `_${char.codePointAt(0)?.toString(16)}_`,
-  );
-  return `--column-${name}-${property}`;
-}
-
-export function getAriaSort(
-  sorting: SortingState,
-  columnId: string,
-): React.AriaAttributes["aria-sort"] {
-  const sort = sorting[0];
-  if (sort?.id !== columnId) return undefined;
-  return sort.desc ? "descending" : "ascending";
-}
-
 export function getVisibleSelectedRows<TData extends RowData>(
   table: Table<DataTableFeatures, TData>,
 ) {
   return table.getRowModel().rows.filter((row) => row.getIsSelected());
-}
-
-export function getColumnPinningStyle<TData extends RowData>(
-  column: Column<DataTableFeatures, TData>,
-): React.CSSProperties {
-  const isPinned = column.getIsPinned();
-
-  return {
-    insetInlineStart:
-      isPinned === "start"
-        ? `var(${getColumnVar(column.id, "offset")})`
-        : undefined,
-    insetInlineEnd:
-      isPinned === "end"
-        ? `var(${getColumnVar(column.id, "offset")})`
-        : undefined,
-    opacity: isPinned ? 0.97 : 1,
-    position: isPinned ? "sticky" : "relative",
-    width: `var(${getColumnVar(column.id, "size")})`,
-    zIndex: isPinned ? 20 : undefined,
-  };
-}
-
-export function getColumnSizingStyle<TData extends RowData>(
-  table: Table<DataTableFeatures, TData>,
-): React.CSSProperties {
-  const style: Record<string, string> = {
-    minWidth: `${table.getTotalSize()}px`,
-  };
-
-  for (const header of table.getFlatHeaders()) {
-    style[getColumnVar(header.column.id, "size")] = `${header.getSize()}px`;
-  }
-
-  for (const { column } of table.getLeafHeaders()) {
-    const isPinned = column.getIsPinned();
-    if (!isPinned) continue;
-
-    const offset =
-      isPinned === "start" ? column.getStart("start") : column.getAfter("end");
-    style[getColumnVar(column.id, "offset")] = `${offset}px`;
-  }
-
-  return style;
 }
 
 export function getFilterOperators(filterVariant: FilterVariant) {
@@ -310,33 +247,6 @@ function getFilterValueStringifier(
   return getIsDateVariant(variant) && operator !== "isRelativeToToday"
     ? stringifyFilterDate
     : stringifyFilterValue;
-}
-
-export function getFilterDates(value: ColumnFilterItem["value"]) {
-  return (Array.isArray(value) ? value : [value]).flatMap((item) => {
-    const date = parseFilterDate(item);
-    return date ? [date] : [];
-  });
-}
-
-export function getFilterDateValue(date: Date | undefined) {
-  return date ? formatFilterDate(date) : "";
-}
-
-export function getDateFilterLabel(filter: ColumnFilterItem) {
-  const [startDate, endDate] = getFilterDates(filter.value);
-  if (!startDate) return undefined;
-
-  const start = formatDate(startDate, { month: "short" });
-  if (
-    filter.operator !== "isBetween" ||
-    !endDate ||
-    startDate.toDateString() === endDate.toDateString()
-  ) {
-    return start;
-  }
-
-  return `${start} - ${formatDate(endDate, { month: "short" })}`;
 }
 
 export function stringifyFilterValue(value: unknown): string {

@@ -1,4 +1,4 @@
-import { Tag } from "antd";
+import { Tag } from "@/components/antd";
 import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { debates, postponementRequests, teams } from "@/db/schema";

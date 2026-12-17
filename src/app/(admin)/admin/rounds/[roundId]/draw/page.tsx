@@ -1,6 +1,6 @@
 import { StaticTable } from "@/components/static-table";
 import { StatStrip } from "@/components/stat-strip";
-import { Card, Tag } from "antd";
+import { Card, Tag } from "@/components/antd";
 import { LinkButton } from "@/components/link-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";

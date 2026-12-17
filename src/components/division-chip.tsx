@@ -1,4 +1,4 @@
-import { Tag } from "antd";
+import { Tag } from "@/components/antd";
 
 /** Pick black/white label text for readable contrast on a hex background. */
 export function chipLabelColor(hex: string | null | undefined): string {

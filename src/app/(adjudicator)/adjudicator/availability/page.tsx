@@ -1,4 +1,4 @@
-import { Alert, Card } from "antd";
+import { Alert, Card } from "@/components/antd";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { adjudicatorAvailability, competitionTimeslots, rounds } from "@/db/schema";

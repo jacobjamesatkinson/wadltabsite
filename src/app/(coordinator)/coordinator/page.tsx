@@ -1,4 +1,4 @@
-import { Card } from "antd";
+import { Card } from "@/components/antd";
 import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { teams } from "@/db/schema";

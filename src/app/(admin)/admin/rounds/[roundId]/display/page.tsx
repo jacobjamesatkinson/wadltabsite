@@ -1,5 +1,5 @@
 import { StatStrip } from "@/components/stat-strip";
-import { Button } from "antd";
+import { Button } from "@/components/antd";
 import { LinkButton } from "@/components/link-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";

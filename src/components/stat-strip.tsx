@@ -1,4 +1,4 @@
-import { Card, Statistic } from "antd";
+import { Card, Statistic } from "@/components/antd";
 
 /** Compact row of figures for one panel. */
 export function StatStrip({
