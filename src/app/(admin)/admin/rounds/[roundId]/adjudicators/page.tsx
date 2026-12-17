@@ -1,10 +1,10 @@
+import { LinkButton } from "@/components/link-button";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { loadAllocationData } from "@/lib/adjudicators/load";
-import { cn } from "@/lib/utils";
+import { LinkTabs } from "@/components/link-tabs";
 import { RoundStepNav } from "../round-step-nav";
 import { AllocationGrid } from "./allocation-grid";
 
@@ -26,6 +26,7 @@ export default async function RoundAdjudicatorsPage({
   const data = await loadAllocationData(roundId);
   const venue = data.venues.find((v) => v.id === venueParam) ?? data.venues[0] ?? null;
 
+  const venueHref = (id: string) => `/admin/rounds/${roundId}/adjudicators?venue=${id}`;
   const allocated = data.venues.reduce(
     (sum, v) => sum + v.cells.filter((c) => c.assignments.length > 0).length,
     0
@@ -40,12 +41,10 @@ export default async function RoundAdjudicatorsPage({
         description={`${round.name} · ${total} room${total === 1 ? "" : "s"} · ${allocated} allocated · ${data.adjudicators.length} adjudicators`}
         actions={
           <>
-            <Button variant="outline" render={<Link href={`/admin/rounds/${roundId}/matchups`} />}>
-              Back to matchups
-            </Button>
-            <Button render={<Link href={`/admin/rounds/${roundId}/display`} />}>
+            <LinkButton href={`/admin/rounds/${roundId}/matchups`}>Back to matchups</LinkButton>
+            <LinkButton type="primary" href={`/admin/rounds/${roundId}/display`}>
               Next: Display
-            </Button>
+            </LinkButton>
           </>
         }
       />
@@ -59,34 +58,14 @@ export default async function RoundAdjudicatorsPage({
         </p>
       ) : (
         <>
-          <nav className="flex flex-wrap gap-1 border-b" aria-label="Venues">
-            {data.venues.map((v) => {
+          <LinkTabs
+            ariaLabel="Venues"
+            activeHref={venue ? venueHref(venue.id) : undefined}
+            items={data.venues.map((v) => {
               const done = v.cells.filter((c) => c.assignments.length > 0).length;
-              const active = v.id === venue?.id;
-              return (
-                <Link
-                  key={v.id}
-                  href={`/admin/rounds/${roundId}/adjudicators?venue=${v.id}`}
-                  className={cn(
-                    "-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2 text-sm",
-                    active
-                      ? "border-foreground font-medium text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {v.name}
-                  <span
-                    className={cn(
-                      "text-xs tabular-nums",
-                      done === v.cells.length ? "text-emerald-700" : "text-muted-foreground"
-                    )}
-                  >
-                    {done}/{v.cells.length}
-                  </span>
-                </Link>
-              );
+              return { href: venueHref(v.id), label: `${v.name} ${done}/${v.cells.length}` };
             })}
-          </nav>
+          />
           {venue ? <AllocationGrid data={data} venueId={venue.id} /> : null}
         </>
       )}

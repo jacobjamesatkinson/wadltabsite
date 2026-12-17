@@ -1,11 +1,10 @@
-import Link from "next/link";
+import { LinkButton } from "@/components/link-button";
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { speakers } from "@/db/schema";
 import { SpeakersManager } from "@/app/(admin)/admin/teams/[id]/speakers-manager";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { requireAuth } from "@/lib/auth/session";
 import { canAccessInstitution } from "@/lib/permissions";
 import { formatTeamDisplayName } from "@/lib/teams/display-name";
@@ -29,21 +28,14 @@ export default async function CoordinatorTeamSpeakersPage({
       })
     : null;
 
-  const speakerRows = await db
-    .select()
-    .from(speakers)
-    .where(eq(speakers.teamId, id));
+  const speakerRows = await db.select().from(speakers).where(eq(speakers.teamId, id));
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={formatTeamDisplayName(team, institution)}
         description="Edit the speaker list for this team"
-        actions={
-          <Button variant="outline" render={<Link href="/coordinator/teams" />}>
-            Back to teams
-          </Button>
-        }
+        actions={<LinkButton href="/coordinator/teams">Back to teams</LinkButton>}
       />
       <section className="max-w-xl space-y-3">
         <h2 className="text-sm font-semibold">Speakers</h2>

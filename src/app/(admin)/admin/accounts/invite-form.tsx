@@ -1,12 +1,9 @@
 "use client";
 
+import { App, Button, Card, Input, Select } from "antd";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { createInvitation } from "@/app/actions/invitations";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { unwrap } from "@/lib/action";
 import { VenueSelect, type VenueOpt } from "./venue-select";
 
@@ -17,6 +14,7 @@ export function InviteForm({
   institutions: Array<{ id: string; name: string; shortName: string }>;
   venues: VenueOpt[];
 }) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"coordinator" | "adjudicator" | "head_adjudicator" | "admin">(
@@ -27,80 +25,95 @@ export function InviteForm({
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
 
   return (
-    <form
-      className="space-y-3 rounded-lg border p-4"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        try {
-          const res = unwrap(await createInvitation({
-            email,
-            role,
-            institutionId: role === "coordinator" ? institutionId : undefined,
-            venueId: role === "head_adjudicator" ? venueId : undefined,
-          }));
-          setInviteUrl(res.inviteUrl);
-          await navigator.clipboard.writeText(res.inviteUrl);
-          toast.success("Invitation created — link copied");
-          router.refresh();
-        } catch (err) {
-          toast.error(err instanceof Error ? err.message : "Failed");
-        }
-      }}
-    >
-      <h2 className="text-sm font-semibold">Invite privileged user</h2>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label>Email</Label>
-          <Input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </div>
-        <div className="space-y-1">
-          <Label>Role</Label>
-          <select
-            className="flex h-8 w-full rounded-lg border px-2 text-sm"
-            value={role}
-            onChange={(e) => setRole(e.target.value as typeof role)}
-          >
-            <option value="coordinator">Coordinator</option>
-            <option value="adjudicator">Adjudicator</option>
-            <option value="head_adjudicator">Head adjudicator</option>
-            <option value="admin">Admin</option>
-          </select>
-        </div>
-        {role === "coordinator" ? (
-          <div className="space-y-1 sm:col-span-2">
-            <Label>Institution</Label>
-            <select
-              className="flex h-8 w-full rounded-lg border px-2 text-sm"
-              value={institutionId}
-              onChange={(e) => setInstitutionId(e.target.value)}
+    <Card>
+      <form
+        className="space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          try {
+            const res = unwrap(
+              await createInvitation({
+                email,
+                role,
+                institutionId: role === "coordinator" ? institutionId : undefined,
+                venueId: role === "head_adjudicator" ? venueId : undefined,
+              })
+            );
+            setInviteUrl(res.inviteUrl);
+            await navigator.clipboard.writeText(res.inviteUrl);
+            message.success("Invitation created — link copied");
+            router.refresh();
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : "Failed");
+          }
+        }}
+      >
+        <h2 className="text-sm font-semibold">Invite privileged user</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label htmlFor="invite-email">Email</label>
+            <Input
+              id="invite-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               required
-            >
-              {institutions.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.name} ({i.shortName})
-                </option>
-              ))}
-            </select>
+            />
           </div>
-        ) : null}
-        {role === "head_adjudicator" ? (
-          <div className="space-y-1 sm:col-span-2">
-            <Label>Venue</Label>
-            <VenueSelect venues={venues} value={venueId} onChange={setVenueId} />
+          <div className="space-y-1">
+            <label htmlFor="invite-role">Role</label>
+            <Select
+              id="invite-role"
+              className="w-full"
+              value={role}
+              onChange={setRole}
+              options={[
+                { value: "coordinator", label: "Coordinator" },
+                { value: "adjudicator", label: "Adjudicator" },
+                { value: "head_adjudicator", label: "Head adjudicator" },
+                { value: "admin", label: "Admin" },
+              ]}
+            />
           </div>
+          {role === "coordinator" ? (
+            <div className="space-y-1 sm:col-span-2">
+              <label htmlFor="invite-institution">Institution</label>
+              <Select
+                id="invite-institution"
+                className="w-full"
+                value={institutionId}
+                onChange={setInstitutionId}
+                showSearch={{ optionFilterProp: "label" }}
+                options={institutions.map((i) => ({
+                  value: i.id,
+                  label: `${i.name} (${i.shortName})`,
+                }))}
+              />
+            </div>
+          ) : null}
+          {role === "head_adjudicator" ? (
+            <div className="space-y-1 sm:col-span-2">
+              <label htmlFor="invite-venue">Venue</label>
+              <VenueSelect
+                id="invite-venue"
+                venues={venues}
+                value={venueId}
+                onChange={setVenueId}
+              />
+            </div>
+          ) : null}
+        </div>
+        <Button
+          type="primary"
+          htmlType="submit"
+          disabled={role === "coordinator" && !institutionId}
+        >
+          Create invitation
+        </Button>
+        {inviteUrl ? (
+          <p className="break-all font-mono text-xs text-muted-foreground">{inviteUrl}</p>
         ) : null}
-      </div>
-      <Button type="submit" size="sm">
-        Create invitation
-      </Button>
-      {inviteUrl ? (
-        <p className="break-all font-mono text-xs text-muted-foreground">{inviteUrl}</p>
-      ) : null}
-    </form>
+      </form>
+    </Card>
   );
 }

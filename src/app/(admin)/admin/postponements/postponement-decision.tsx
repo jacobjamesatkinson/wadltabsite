@@ -1,14 +1,13 @@
 "use client";
 
+import { App, Button, Input } from "antd";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { decidePostponement } from "@/app/actions/postponements";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { unwrap } from "@/lib/action";
 
 export function PostponementDecision({ id }: { id: string }) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [notes, setNotes] = useState("");
   const [pending, startTransition] = useTransition();
@@ -17,10 +16,10 @@ export function PostponementDecision({ id }: { id: string }) {
     startTransition(async () => {
       try {
         unwrap(await decidePostponement(id, status, notes));
-        toast.success(`Request ${status}`);
+        message.success(`Request ${status}`);
         router.refresh();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed");
+        message.error(err instanceof Error ? err.message : "Failed");
       }
     });
   }
@@ -35,15 +34,10 @@ export function PostponementDecision({ id }: { id: string }) {
         onChange={(e) => setNotes(e.target.value)}
       />
       <div className="flex gap-2">
-        <Button size="sm" disabled={pending} onClick={() => decide("approved")}>
+        <Button type="primary" size="small" disabled={pending} onClick={() => decide("approved")}>
           Approve
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={pending}
-          onClick={() => decide("rejected")}
-        >
+        <Button size="small" disabled={pending} onClick={() => decide("rejected")}>
           Reject
         </Button>
       </div>

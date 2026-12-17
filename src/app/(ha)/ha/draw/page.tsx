@@ -1,4 +1,7 @@
-import Link from "next/link";
+import { RoundNav } from "@/components/round-nav";
+import { EmptyNote } from "@/components/empty-note";
+import { Card } from "antd";
+import { LinkTabs } from "@/components/link-tabs";
 import { asc } from "drizzle-orm";
 import { db } from "@/db";
 import { rounds, venues } from "@/db/schema";
@@ -7,13 +10,8 @@ import { requireAuth } from "@/lib/auth/session";
 import { canManageVenue } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
 import { loadAllocationData } from "@/lib/adjudicators/load";
-import {
-  formatDisplayDate,
-  formatLocalDate,
-  venueDebateDate,
-} from "@/lib/roster/dates";
+import { formatDisplayDate, formatLocalDate, venueDebateDate } from "@/lib/roster/dates";
 import { cn } from "@/lib/utils";
-import { HaRoundNav } from "../ha-round-nav";
 
 export default async function HaDrawPage({
   searchParams,
@@ -42,14 +40,21 @@ export default async function HaDrawPage({
         const aSort = da ? formatLocalDate(da) : "9999-99-99";
         const bSort = db_ ? formatLocalDate(db_) : "9999-99-99";
         return (
-          aSort.localeCompare(bSort) ||
-          a.name.localeCompare(b.name, undefined, { numeric: true })
+          aSort.localeCompare(bSort) || a.name.localeCompare(b.name, undefined, { numeric: true })
         );
       })
     : [];
 
-  const selected =
-    venuesSorted.find((v) => v.id === venueParam) ?? venuesSorted[0] ?? null;
+  const selected = venuesSorted.find((v) => v.id === venueParam) ?? venuesSorted[0] ?? null;
+
+  const selectedDate = selected ? venueDebateDate(active!.date, selected.rosterDay) : null;
+  const selectedSubtitle = [
+    selectedDate ? formatDisplayDate(selectedDate) : null,
+    selected ? venueMeta.get(selected.id)?.address?.trim() : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const venueHref = (venueId: string) => `/ha/draw?round=${active!.id}&venue=${venueId}`;
 
   const allocated = data
     ? data.venues.reduce(
@@ -57,21 +62,16 @@ export default async function HaDrawPage({
         0
       )
     : 0;
-  const total = data
-    ? data.venues.reduce((sum, v) => sum + v.cells.length, 0)
-    : 0;
+  const total = data ? data.venues.reduce((sum, v) => sum + v.cells.length, 0) : 0;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
-      <HaRoundNav
-        rounds={withDraw.map((r) => ({
-          id: r.id,
-          name: r.name,
-          number: r.number,
-        }))}
-        activeRoundId={active?.id ?? null}
-        basePath="/ha/draw"
+    <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+      <RoundNav
         label="Draw by round"
+        emptyText="No rounds yet"
+        rounds={withDraw.map(({ id, name }) => ({ id, name }))}
+        activeRoundId={active?.id ?? null}
+        links={Object.fromEntries(withDraw.map(({ id }) => [id, `/ha/draw?round=${id}`]))}
       />
 
       <div className="space-y-6">
@@ -85,82 +85,50 @@ export default async function HaDrawPage({
         />
 
         {!active || !data ? (
-          <div className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
-            No rounds with a draw yet
-          </div>
+          <EmptyNote>No rounds with a draw yet</EmptyNote>
         ) : venuesSorted.length === 0 ? (
-          <div className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
-            There are no debates to allocate in this round.
-          </div>
+          <EmptyNote>There are no debates to allocate in this round.</EmptyNote>
         ) : (
           <>
-            <nav
-              className="flex flex-wrap gap-1 border-b"
-              aria-label="Venues"
-            >
-              {venuesSorted.map((v) => {
-                const done = v.cells.filter((c) => c.assignments.length > 0)
-                  .length;
-                const isActive = v.id === selected?.id;
-                return (
-                  <Link
-                    key={v.id}
-                    href={`/ha/draw?round=${active.id}&venue=${v.id}`}
-                    className={cn(
-                      "-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2 text-sm",
-                      isActive
-                        ? "border-foreground font-medium text-foreground"
-                        : "border-transparent text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {v.name}
-                    <span
-                      className={cn(
-                        "text-xs tabular-nums",
-                        done === v.cells.length
-                          ? "text-emerald-700"
-                          : "text-muted-foreground"
-                      )}
-                    >
-                      {done}/{v.cells.length}
-                    </span>
-                  </Link>
-                );
+            <LinkTabs
+              ariaLabel="Venues"
+              activeHref={selected ? venueHref(selected.id) : undefined}
+              items={venuesSorted.map((v) => {
+                const done = v.cells.filter((c) => c.assignments.length > 0).length;
+                return {
+                  href: venueHref(v.id),
+                  label: (
+                    <>
+                      {v.name}{" "}
+                      <span
+                        className={cn(
+                          "text-xs tabular-nums",
+                          done === v.cells.length ? "text-emerald-700" : "text-muted-foreground"
+                        )}
+                      >
+                        {done}/{v.cells.length}
+                      </span>
+                    </>
+                  ),
+                };
               })}
-            </nav>
+            />
 
             {selected ? (
-              <section className="overflow-hidden rounded-lg border">
-                {(() => {
-                  const meta = venueMeta.get(selected.id);
-                  const debateDate = venueDebateDate(
-                    active.date,
-                    selected.rosterDay
-                  );
-                  const dateLabel = debateDate
-                    ? formatDisplayDate(debateDate)
-                    : null;
-                  const address = meta?.address?.trim() || "";
-                  const subtitle = [dateLabel, address || null]
-                    .filter(Boolean)
-                    .join(" · ");
-                  return (
-                    <div className="border-b bg-[#333] px-4 py-3 text-white">
-                      <h2 className="text-lg font-semibold tracking-tight">
-                        {selected.name}
-                      </h2>
-                      {subtitle ? (
-                        <p className="mt-0.5 text-sm font-normal text-white/75">
-                          {subtitle}
-                        </p>
-                      ) : null}
-                    </div>
-                  );
-                })()}
-                <div className="p-3">
-                  <AllocationGrid data={data} venueId={selected.id} />
-                </div>
-              </section>
+              <Card
+                title={
+                  <div className="py-3">
+                    <h2 className="text-lg font-semibold">{selected.name}</h2>
+                    {selectedSubtitle ? (
+                      <p className="text-sm font-normal whitespace-normal text-muted-foreground">
+                        {selectedSubtitle}
+                      </p>
+                    ) : null}
+                  </div>
+                }
+              >
+                <AllocationGrid data={data} venueId={selected.id} />
+              </Card>
             ) : null}
           </>
         )}

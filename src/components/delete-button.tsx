@@ -1,19 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { App, Button } from "antd";
 import { unwrap } from "@/lib/action";
 
 export function DeleteButton({
@@ -30,38 +18,32 @@ export function DeleteButton({
   redirectTo?: string;
 }) {
   const router = useRouter();
+  const { message, modal } = App.useApp();
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger
-        render={<Button type="button" size="sm" variant="destructive" />}
-      >
-        {label}
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{confirmTitle}</AlertDialogTitle>
-          <AlertDialogDescription>{confirmDescription}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={async () => {
-              try {
-                unwrap(await onDelete());
-                toast.success("Deleted");
-                if (redirectTo) router.push(redirectTo);
-                else router.refresh();
-              } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Failed");
-              }
-            }}
-          >
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <Button
+      danger
+      size="small"
+      onClick={() =>
+        modal.confirm({
+          title: confirmTitle,
+          content: confirmDescription,
+          okText: "Delete",
+          okButtonProps: { danger: true },
+          onOk: async () => {
+            try {
+              unwrap(await onDelete());
+              message.success("Deleted");
+              if (redirectTo) router.push(redirectTo);
+              else router.refresh();
+            } catch (err) {
+              message.error(err instanceof Error ? err.message : "Failed");
+            }
+          },
+        })
+      }
+    >
+      {label}
+    </Button>
   );
 }

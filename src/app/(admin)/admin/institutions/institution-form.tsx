@@ -1,19 +1,9 @@
 "use client";
 
+import { App, Button, Input, Modal, Select } from "antd";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { createInstitution, updateInstitution } from "@/app/actions/institutions";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { unwrap } from "@/lib/action";
 
 export function InstitutionForm({
@@ -21,6 +11,7 @@ export function InstitutionForm({
 }: {
   institution?: { id: string; name: string; shortName: string; status: string };
 } = {}) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(institution?.name ?? "");
@@ -30,28 +21,28 @@ export function InstitutionForm({
   const editing = Boolean(institution);
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next && institution) {
-          setName(institution.name);
-          setShortName(institution.shortName);
-          setStatus(institution.status);
-        }
-      }}
-    >
-      <DialogTrigger
-        render={
-          <Button size={editing ? "sm" : "default"} variant={editing ? "outline" : "default"} />
-        }
+    <>
+      <Button
+        size={editing ? "small" : "middle"}
+        type={editing ? "default" : "primary"}
+        onClick={() => {
+          setOpen(true);
+          if (institution) {
+            setName(institution.name);
+            setShortName(institution.shortName);
+            setStatus(institution.status);
+          }
+        }}
       >
         {editing ? "Edit" : "Add institution"}
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{editing ? "Edit institution" : "Add institution"}</DialogTitle>
-        </DialogHeader>
+      </Button>
+      <Modal
+        open={open}
+        onCancel={() => setOpen(false)}
+        title={editing ? "Edit institution" : "Add institution"}
+        footer={null}
+        destroyOnHidden
+      >
         <form
           className="space-y-4"
           onSubmit={async (e) => {
@@ -60,24 +51,24 @@ export function InstitutionForm({
             try {
               if (institution) {
                 unwrap(await updateInstitution(institution.id, { name, shortName, status }));
-                toast.success("Institution updated");
+                message.success("Institution updated");
               } else {
                 unwrap(await createInstitution({ name, shortName }));
-                toast.success("Institution created");
+                message.success("Institution created");
                 setName("");
                 setShortName("");
               }
               setOpen(false);
               router.refresh();
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Failed");
+              message.error(err instanceof Error ? err.message : "Failed");
             } finally {
               setLoading(false);
             }
           }}
         >
           <div className="space-y-2">
-            <Label htmlFor="name">Institution name</Label>
+            <label htmlFor="name">Institution name</label>
             <Input
               id="name"
               value={name}
@@ -87,7 +78,7 @@ export function InstitutionForm({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="short">Short name</Label>
+            <label htmlFor="short">Short name</label>
             <Input
               id="short"
               value={shortName}
@@ -101,22 +92,24 @@ export function InstitutionForm({
           </div>
           {editing ? (
             <div className="space-y-2">
-              <Label>Status</Label>
-              <select
-                className="flex h-8 w-full rounded-lg border px-2 text-sm"
+              <label htmlFor="institution-status">Status</label>
+              <Select
+                id="institution-status"
+                className="w-full"
                 value={status}
-                onChange={(e) => setStatus(e.target.value)}
-              >
-                <option value="active">active</option>
-                <option value="archived">archived</option>
-              </select>
+                onChange={setStatus}
+                options={[
+                  { value: "active", label: "active" },
+                  { value: "archived", label: "archived" },
+                ]}
+              />
             </div>
           ) : null}
-          <Button type="submit" disabled={loading}>
+          <Button type="primary" htmlType="submit" disabled={loading}>
             {loading ? "Saving…" : editing ? "Save" : "Create"}
           </Button>
         </form>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+    </>
   );
 }

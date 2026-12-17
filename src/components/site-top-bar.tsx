@@ -11,8 +11,7 @@ export async function SiteTopBar() {
   } catch {
     // Stale cookie or transient DB error — treat as signed out
   }
-  const dashboardHref =
-    ctx?.status === "active" ? homePathFor(ctx) ?? "/admin" : null;
+  const dashboardHref = ctx?.status === "active" ? (homePathFor(ctx) ?? "/admin") : null;
 
   return (
     <header className="sticky top-0 z-50 border-b bg-background">
@@ -26,24 +25,16 @@ export async function SiteTopBar() {
             className="h-9 w-auto object-contain"
             priority
           />
-          <span className="hidden text-sm font-semibold tracking-tight sm:inline">
-            WADL Tab
-          </span>
+          <span className="hidden text-sm font-semibold tracking-tight sm:inline">WADL Tab</span>
         </Link>
         <div className="flex items-center gap-2">
           {dashboardHref ? (
             <>
-              <span className="hidden text-sm text-muted-foreground sm:inline">
-                {ctx?.name}
-              </span>
-              <LinkButton href={dashboardHref} size="sm" variant="outline">
-                Dashboard
-              </LinkButton>
+              <span className="hidden text-sm text-muted-foreground sm:inline">{ctx?.name}</span>
+              <LinkButton href={dashboardHref}>Dashboard</LinkButton>
             </>
           ) : (
-            <LinkButton href="/login" size="sm" variant="outline">
-              Log in
-            </LinkButton>
+            <LinkButton href="/login">Log in</LinkButton>
           )}
         </div>
       </div>

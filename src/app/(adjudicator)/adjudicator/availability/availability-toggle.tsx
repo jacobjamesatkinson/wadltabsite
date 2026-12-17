@@ -1,10 +1,9 @@
 "use client";
 
+import { App, Button } from "antd";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { toast } from "sonner";
 import { setAdjudicatorTimeslotAvailability } from "@/app/actions/availability";
-import { Button } from "@/components/ui/button";
 import { unwrap } from "@/lib/action";
 
 export function AvailabilityToggle({
@@ -20,21 +19,29 @@ export function AvailabilityToggle({
   available: boolean;
   disabled?: boolean;
 }) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   return (
     <Button
-      size="sm"
-      variant={available ? "default" : "outline"}
+      size="small"
+      type={available ? "primary" : "default"}
       disabled={disabled || pending}
       onClick={() =>
         startTransition(async () => {
           try {
-            unwrap(await setAdjudicatorTimeslotAvailability(roundId, adjudicatorId, timeslotId, !available));
+            unwrap(
+              await setAdjudicatorTimeslotAvailability(
+                roundId,
+                adjudicatorId,
+                timeslotId,
+                !available
+              )
+            );
             router.refresh();
           } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed");
+            message.error(err instanceof Error ? err.message : "Failed");
           }
         })
       }

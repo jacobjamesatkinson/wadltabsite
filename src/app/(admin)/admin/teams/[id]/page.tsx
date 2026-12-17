@@ -25,11 +25,7 @@ import { TeamDebatesTable } from "./team-debates-table";
 import { TeamPrivateLink } from "./team-private-link";
 import { SpeakersManager } from "./speakers-manager";
 
-export default async function TeamDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function TeamDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const team = await db.query.teams.findFirst({
     where: (t, { eq: e }) => e(t.id, id),
@@ -69,35 +65,26 @@ export default async function TeamDetailPage({
     db
       .select()
       .from(debates)
-      .where(
-        or(eq(debates.affirmativeTeamId, id), eq(debates.negativeTeamId, id))
-      ),
+      .where(or(eq(debates.affirmativeTeamId, id), eq(debates.negativeTeamId, id))),
     db.select().from(rounds),
     db.select().from(rooms),
     db.select().from(ballots),
     db
       .select()
       .from(teamAccessTokens)
-      .where(
-        and(eq(teamAccessTokens.teamId, id), isNull(teamAccessTokens.revokedAt))
-      )
+      .where(and(eq(teamAccessTokens.teamId, id), isNull(teamAccessTokens.revokedAt)))
       .limit(1)
       .then((rows) => rows[0] ?? null),
     db
       .select()
       .from(speakerDeletionRequests)
       .where(
-        and(
-          eq(speakerDeletionRequests.teamId, id),
-          eq(speakerDeletionRequests.status, "pending")
-        )
+        and(eq(speakerDeletionRequests.teamId, id), eq(speakerDeletionRequests.status, "pending"))
       ),
   ]);
   const roundMap = new Map(roundRows.map((r) => [r.id, r]));
   const roomMap = new Map(roomRows.map((r) => [r.id, r.identifier]));
-  const slotMap = new Map(
-    competitionSlots.map((s) => [s.id, formatTimeslotTime(s.startsAt)])
-  );
+  const slotMap = new Map(competitionSlots.map((s) => [s.id, formatTimeslotTime(s.startsAt)]));
 
   const ballotsByDebate = new Map<string, (typeof ballotRows)[number][]>();
   for (const b of ballotRows) {
@@ -119,12 +106,7 @@ export default async function TeamDetailPage({
         else if (latest.winnerTeamId === d.negativeTeamId) winnerSide = "neg";
       }
 
-      const thisSide =
-        d.affirmativeTeamId === id
-          ? "aff"
-          : d.negativeTeamId === id
-            ? "neg"
-            : null;
+      const thisSide = d.affirmativeTeamId === id ? "aff" : d.negativeTeamId === id ? "neg" : null;
       let result = "Pending";
       if (winnerSide !== "none" && thisSide) {
         result = winnerSide === thisSide ? "Win" : "Loss";
@@ -137,25 +119,22 @@ export default async function TeamDetailPage({
         roundId: d.roundId,
         round: round?.name ?? "—",
         roundNumber: round?.number ?? 0,
-        room: d.roomId ? roomMap.get(d.roomId) ?? "—" : "—",
-        timeslot: d.timeslotId ? slotMap.get(d.timeslotId) ?? "—" : "—",
+        room: d.roomId ? (roomMap.get(d.roomId) ?? "—") : "—",
+        timeslot: d.timeslotId ? (slotMap.get(d.timeslotId) ?? "—") : "—",
         affirmative: d.affirmativeTeamName ?? "—",
         negative: d.negativeTeamName ?? "—",
         winnerSide,
         ballotLabel: latest
           ? `${latest.status} · ${latest.affirmativePoints ?? "—"}–${latest.negativePoints ?? "—"}`
           : "No ballot",
-        ballotHref: latest
-          ? `/admin/rounds/${d.roundId}/results`
-          : null,
+        ballotHref: latest ? `/admin/rounds/${d.roundId}/results` : null,
         result,
       };
     })
     .sort((a, b) => a.roundNumber - b.roundNumber);
 
   const activeTokenValue = openToken(activeToken?.accessToken ?? null);
-  const privateUrl =
-    activeTokenValue !== null ? `${appBaseUrl()}/team/${activeTokenValue}` : null;
+  const privateUrl = activeTokenValue !== null ? `${appBaseUrl()}/team/${activeTokenValue}` : null;
 
   const displayName = formatTeamDisplayName(team, institution);
 
@@ -182,10 +161,7 @@ export default async function TeamDetailPage({
                 shortName: i.shortName,
               }))}
               divisions={[...divisions]
-                .sort(
-                  (a, b) =>
-                    a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
-                )
+                .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
                 .map((d) => ({
                   id: d.id,
                   name: d.name,
@@ -199,7 +175,7 @@ export default async function TeamDetailPage({
                 }))}
               team={team}
             />
-            <LinkButton href="/admin/teams" variant="outline" size="sm">
+            <LinkButton href="/admin/teams" size="small">
               Back
             </LinkButton>
           </div>
@@ -217,9 +193,7 @@ export default async function TeamDetailPage({
         <SpeakerDeletionRequests
           requests={pendingDeletionRows.map((r) => ({
             id: r.id,
-            speakerName:
-              speakerRows.find((s) => s.id === r.speakerId)?.name ??
-              "Unknown speaker",
+            speakerName: speakerRows.find((s) => s.id === r.speakerId)?.name ?? "Unknown speaker",
           }))}
         />
         <SpeakersManager

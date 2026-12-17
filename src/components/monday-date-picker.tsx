@@ -1,22 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { CalendarIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  formatDisplayDate,
-  formatLocalDate,
-  isMonday,
-  parseLocalDate,
-} from "@/lib/roster/dates";
-import { cn } from "@/lib/utils";
+import { DatePicker } from "antd";
+import dayjs from "dayjs";
 
+/** Date picker that only offers Mondays. The value is an ISO `YYYY-MM-DD` string. */
 export function MondayDatePicker({
   value,
   onChange,
@@ -30,63 +17,23 @@ export function MondayDatePicker({
   disabled?: boolean;
   className?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const selected = value
-    ? (() => {
-        try {
-          return parseLocalDate(value);
-        } catch {
-          return undefined;
-        }
-      })()
-    : undefined;
-
-  const { startMonth, endMonth } = useMemo(() => {
-    const now = new Date();
-    return {
-      startMonth: new Date(now.getFullYear() - 2, 0, 1),
-      endMonth: new Date(now.getFullYear() + 10, 11, 31),
-    };
-  }, []);
+  const selected = value ? dayjs(value) : null;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        render={
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            className={cn(
-              "w-full justify-start text-left font-normal",
-              !value && "text-muted-foreground",
-              className
-            )}
-          />
-        }
-      >
-        <CalendarIcon className="mr-2 size-4" />
-        {selected ? formatDisplayDate(selected) : "Pick a Monday…"}
-      </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
-          mode="single"
-          captionLayout="dropdown"
-          startMonth={startMonth}
-          endMonth={endMonth}
-          selected={selected}
-          defaultMonth={selected ?? new Date()}
-          onSelect={(date) => {
-            if (!date) return;
-            if (!isMonday(date)) return;
-            onChange(formatLocalDate(date));
-            setOpen(false);
-          }}
-          disabled={(date) => date.getDay() !== 1}
-          autoFocus
-        />
-      </PopoverContent>
-    </Popover>
+    <DatePicker
+      id={id}
+      value={selected?.isValid() ? selected : null}
+      onChange={(date) => {
+        if (date) onChange(date.format("YYYY-MM-DD"));
+      }}
+      disabledDate={(date) => date.day() !== 1}
+      format="ddd, D MMM YYYY"
+      placeholder="Pick a Monday…"
+      allowClear={false}
+      inputReadOnly
+      showNow={false}
+      disabled={disabled}
+      className={className ?? "w-full"}
+    />
   );
 }

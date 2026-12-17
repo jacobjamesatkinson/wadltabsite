@@ -1,16 +1,9 @@
+import { Tag } from "antd";
 import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { debates, postponementRequests, teams } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { StaticTable } from "@/components/static-table";
 import { requireAuth } from "@/lib/auth/session";
 import { institutionIdsFor } from "@/lib/permissions";
 import { PostponementForm } from "./postponement-form";
@@ -30,7 +23,12 @@ export default async function PostponementsPage() {
     ? await db
         .select()
         .from(debates)
-        .where(inArray(debates.id, requests.map((r) => r.debateId)))
+        .where(
+          inArray(
+            debates.id,
+            requests.map((r) => r.debateId)
+          )
+        )
     : [];
   const debateLabel = new Map(
     requestedDebates.map((d) => [
@@ -40,9 +38,7 @@ export default async function PostponementsPage() {
   );
 
   const teamRows =
-    ids.length > 0
-      ? await db.select().from(teams).where(inArray(teams.institutionId, ids))
-      : [];
+    ids.length > 0 ? await db.select().from(teams).where(inArray(teams.institutionId, ids)) : [];
   const teamIds = teamRows.map((t) => t.id);
   const published = await db.query.rounds.findMany({
     where: (t, { eq }) => eq(t.drawStatus, "published"),
@@ -50,10 +46,7 @@ export default async function PostponementsPage() {
   const publishedIds = published.map((r) => r.id);
   const eligibleDebates =
     teamIds.length && publishedIds.length
-      ? await db
-          .select()
-          .from(debates)
-          .where(inArray(debates.roundId, publishedIds))
+      ? await db.select().from(debates).where(inArray(debates.roundId, publishedIds))
       : [];
   const myDebates = eligibleDebates.filter(
     (d) =>
@@ -73,33 +66,24 @@ export default async function PostponementsPage() {
           label: `${d.affirmativeTeamName} vs ${d.negativeTeamName}`,
         }))}
       />
-      <div className="rounded-lg border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Debate</TableHead>
-              <TableHead>Reason</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {requests.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell>{debateLabel.get(r.debateId) ?? "—"}</TableCell>
-                <TableCell>{r.reason}</TableCell>
-                <TableCell>
-                  <Badge variant="secondary">{r.status}</Badge>
-                  {r.decisionNotes ? (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {r.decisionNotes}
-                    </p>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <StaticTable
+        ariaLabel="Postponement requests"
+        emptyText="No requests yet"
+        columns={[{ title: "Debate" }, { title: "Reason" }, { title: "Status" }]}
+        rows={requests.map((r) => ({
+          key: r.id,
+          cells: [
+            debateLabel.get(r.debateId) ?? "—",
+            r.reason,
+            <div key="status">
+              <Tag>{r.status}</Tag>
+              {r.decisionNotes ? (
+                <p className="mt-1 text-xs text-muted-foreground">{r.decisionNotes}</p>
+              ) : null}
+            </div>,
+          ],
+        }))}
+      />
     </div>
   );
 }

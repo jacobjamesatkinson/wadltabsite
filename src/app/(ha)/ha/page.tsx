@@ -16,10 +16,7 @@ export default async function HaOverviewPage() {
   const debates = allDebates.filter((d) => canManageVenue(ctx, d.venueId));
   const debateIds = new Set(debates.map((d) => d.id));
   const pending = ballots.filter(
-    (b) =>
-      debateIds.has(b.debateId) &&
-      !b.discarded &&
-      (b.needsReview || b.status === "submitted")
+    (b) => debateIds.has(b.debateId) && !b.discarded && (b.needsReview || b.status === "submitted")
   );
 
   return (
@@ -28,7 +25,7 @@ export default async function HaOverviewPage() {
         title="Head adjudicator overview"
         description="Venue and debate workspace for your authorised scope"
         actions={
-          <LinkButton href="/ha/draw" size="sm">
+          <LinkButton type="primary" href="/ha/draw" size="small">
             Open draw
           </LinkButton>
         }

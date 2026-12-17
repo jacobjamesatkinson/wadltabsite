@@ -1,9 +1,9 @@
-import Link from "next/link";
+import { Alert } from "antd";
+import { LinkButton } from "@/components/link-button";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { BallotForm } from "@/components/ballots/ballot-form";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { requireAuth } from "@/lib/auth/session";
 import { loadBallotDebate } from "@/lib/ballots/load";
 import { canReviewBallots } from "@/lib/permissions";
@@ -33,19 +33,25 @@ export default async function AdjudicatorBallotPage({
       <PageHeader
         title={`${debate.affirmative?.name ?? "—"} v ${debate.negative?.name ?? "—"}`}
         description={`${debate.roundName} · ${debate.venue} · ${debate.timeslot} · Room ${debate.room}`}
-        actions={
-          <Button variant="outline" render={<Link href={returnTo} />}>
-            Back
-          </Button>
-        }
+        actions={<LinkButton href={returnTo}>Back</LinkButton>}
       />
       {!debate.affirmative || !debate.negative ? (
-        <p className="text-sm text-destructive">This debate is missing a team. Ask the tab team to fix the matchup.</p>
+        <Alert
+          type="error"
+          showIcon
+          title="This debate is missing a team. Ask the tab team to fix the matchup."
+        />
       ) : locked ? (
-        <p className="text-sm text-muted-foreground">
-          This result has been confirmed ({debate.current?.affTotal}–{debate.current?.negTotal}). Contact the tab team if
-          it needs changing.
-        </p>
+        <Alert
+          type="info"
+          showIcon
+          title={
+            <>
+              This result has been confirmed ({debate.current?.affTotal}–{debate.current?.negTotal}
+              ). Contact the tab team if it needs changing.
+            </>
+          }
+        />
       ) : (
         <BallotForm
           debateId={debate.id}

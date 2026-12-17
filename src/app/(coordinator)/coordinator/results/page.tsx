@@ -1,12 +1,7 @@
+import { EmptyNote } from "@/components/empty-note";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import {
-  ballots,
-  divisions,
-  institutions,
-  rounds,
-  teams,
-} from "@/db/schema";
+import { ballots, divisions, institutions, rounds, teams } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
 import { requireAuth } from "@/lib/auth/session";
 import { institutionIdsFor } from "@/lib/permissions";
@@ -77,22 +72,20 @@ export default async function CoordinatorResultsPage() {
     const round = roundMap.get(debate.roundId);
     if (!round) continue;
 
-    const sides: Array<{ teamId: string | null; opponentName: string | null }> =
-      [
-        {
-          teamId: debate.affirmativeTeamId,
-          opponentName: debate.negativeTeamName,
-        },
-        {
-          teamId: debate.negativeTeamId,
-          opponentName: debate.affirmativeTeamName,
-        },
-      ];
+    const sides: Array<{ teamId: string | null; opponentName: string | null }> = [
+      {
+        teamId: debate.affirmativeTeamId,
+        opponentName: debate.negativeTeamName,
+      },
+      {
+        teamId: debate.negativeTeamId,
+        opponentName: debate.affirmativeTeamName,
+      },
+    ];
 
     for (const side of sides) {
       if (!side.teamId || !teamIds.includes(side.teamId)) continue;
-      const outcome: "won" | "lost" =
-        ballot.winnerTeamId === side.teamId ? "won" : "lost";
+      const outcome: "won" | "lost" = ballot.winnerTeamId === side.teamId ? "won" : "lost";
       const map = resultsByTeam.get(side.teamId) ?? {};
       map[round.id] = {
         outcome,
@@ -112,22 +105,14 @@ export default async function CoordinatorResultsPage() {
 
   const rows: CoordinatorResultsRow[] = teamRows
     .map((t) => {
-      const institution = t.institutionId
-        ? instMap.get(t.institutionId)
-        : null;
+      const institution = t.institutionId ? instMap.get(t.institutionId) : null;
       return {
         id: t.id,
         name: formatTeamDisplayName(t, institution ?? null),
         institution: institution?.name ?? "—",
-        division: t.divisionId
-          ? (divMap.get(t.divisionId)?.name ?? "—")
-          : "—",
-        divisionSort: t.divisionId
-          ? (divMap.get(t.divisionId)?.sortOrder ?? 999)
-          : 999,
-        divisionChipColor: t.divisionId
-          ? (divMap.get(t.divisionId)?.chipColor ?? null)
-          : null,
+        division: t.divisionId ? (divMap.get(t.divisionId)?.name ?? "—") : "—",
+        divisionSort: t.divisionId ? (divMap.get(t.divisionId)?.sortOrder ?? 999) : 999,
+        divisionChipColor: t.divisionId ? (divMap.get(t.divisionId)?.chipColor ?? null) : null,
         record: `${t.wins}–${t.losses}`,
         results: resultsByTeam.get(t.id) ?? {},
       };
@@ -141,9 +126,7 @@ export default async function CoordinatorResultsPage() {
         description="Win/loss record for your teams across rounds with entered results"
       />
       {rows.length === 0 ? (
-        <div className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
-          No teams at your institutions yet
-        </div>
+        <EmptyNote>No teams at your institutions yet</EmptyNote>
       ) : (
         <CoordinatorResultsTable rows={rows} rounds={resultRounds} />
       )}

@@ -2,13 +2,10 @@
 
 import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, Clock, Minus } from "lucide-react";
+import { CheckOutlined, ClockCircleOutlined, MinusOutlined } from "@ant-design/icons";
 import { BallotReviewActions } from "@/app/(admin)/admin/results/ballot-review-actions";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
-import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
-import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
-import { DataTableSortMenu } from "@/components/data-table/data-table-sort-menu";
 import { DivisionChip } from "@/components/division-chip";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
@@ -47,14 +44,8 @@ function uniqueOptions(values: string[]) {
 }
 
 export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
-  const venueOptions = React.useMemo(
-    () => uniqueOptions(data.map((r) => r.venue)),
-    [data]
-  );
-  const timeslotOptions = React.useMemo(
-    () => uniqueOptions(data.map((r) => r.timeslot)),
-    [data]
-  );
+  const venueOptions = React.useMemo(() => uniqueOptions(data.map((r) => r.venue)), [data]);
+  const timeslotOptions = React.useMemo(() => uniqueOptions(data.map((r) => r.timeslot)), [data]);
   const divisionOptions = React.useMemo(() => {
     const byName = new Map<string, number>();
     for (const r of data) {
@@ -86,23 +77,19 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
       {
         id: "status",
         accessorKey: "status",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Status" />
-        ),
+        header: "Status",
         cell: ({ row }) => {
           const s = row.original.status;
           return (
             <span className="inline-flex items-center gap-1.5 text-xs">
               {s === "confirmed" ? (
-                <Check className="size-4 text-emerald-600" />
+                <CheckOutlined className="text-emerald-600" />
               ) : s === "unconfirmed" ? (
-                <Clock className="size-4 text-amber-600" />
+                <ClockCircleOutlined className="text-amber-600" />
               ) : (
-                <Minus className="size-4 text-muted-foreground" />
+                <MinusOutlined className="text-muted-foreground" />
               )}
-              <span className={cn(s === "none" && "text-muted-foreground")}>
-                {STATUS_LABEL[s]}
-              </span>
+              <span className={cn(s === "none" && "text-muted-foreground")}>{STATUS_LABEL[s]}</span>
               {row.original.version ? (
                 <span className="text-muted-foreground">v{row.original.version}</span>
               ) : null}
@@ -123,9 +110,7 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
       {
         id: "institution",
         accessorKey: "institutions",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Institution" />
-        ),
+        header: "Institution",
         filterFn: (row, _id, filterValue) => {
           const selected = Array.isArray(filterValue)
             ? filterValue.map(String)
@@ -133,9 +118,7 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
               ? [String(filterValue)]
               : [];
           if (!selected.length) return true;
-          const names = row.original.institutions
-            .split(", ")
-            .map((s) => s.trim());
+          const names = row.original.institutions.split(", ").map((s) => s.trim());
           return names.some((n) => selected.includes(n));
         },
         meta: {
@@ -148,9 +131,7 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
       {
         id: "venue",
         accessorKey: "venue",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Venue" />
-        ),
+        header: "Venue",
         meta: {
           label: "Venue",
           variant: "multiSelect",
@@ -161,9 +142,7 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
       {
         id: "timeslot",
         accessorKey: "timeslot",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Timeslot" />
-        ),
+        header: "Timeslot",
         meta: {
           label: "Timeslot",
           variant: "multiSelect",
@@ -174,19 +153,11 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
       {
         id: "division",
         accessorKey: "division",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Division" />
-        ),
+        header: "Division",
         cell: ({ row }) => (
-          <DivisionChip
-            name={row.original.division}
-            color={row.original.divisionChipColor}
-          />
+          <DivisionChip name={row.original.division} color={row.original.divisionChipColor} />
         ),
-        sortFn: (
-          a: { original: HaBallotRow },
-          b: { original: HaBallotRow }
-        ) =>
+        sortFn: (a: { original: HaBallotRow }, b: { original: HaBallotRow }) =>
           a.original.divisionSort - b.original.divisionSort ||
           a.original.division.localeCompare(b.original.division),
         meta: {
@@ -199,18 +170,14 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
       {
         id: "room",
         accessorKey: "room",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Room" />
-        ),
+        header: "Room",
         meta: { label: "Room", variant: "text" },
         enableColumnFilter: true,
       },
       {
         id: "affirmative",
         accessorKey: "affirmative",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Aff" />
-        ),
+        header: "Aff",
         filterFn: (row, _id, filterValue) => {
           const q = String(filterValue ?? "")
             .trim()
@@ -231,29 +198,21 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
       {
         id: "negative",
         accessorKey: "negative",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Neg" />
-        ),
+        header: "Neg",
         meta: { label: "Neg", variant: "text" },
         enableColumnFilter: false,
       },
       {
         id: "score",
         accessorKey: "score",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Result" />
-        ),
-        cell: ({ row }) => (
-          <span className="tabular-nums">{row.original.score}</span>
-        ),
+        header: "Result",
+        cell: ({ row }) => <span className="tabular-nums">{row.original.score}</span>,
         enableColumnFilter: false,
       },
       {
         id: "enteredBy",
         accessorKey: "enteredBy",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Entered by" />
-        ),
+        header: "Entered by",
         meta: { label: "Entered by", variant: "text" },
         enableColumnFilter: true,
       },
@@ -298,10 +257,7 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
 
   return (
     <DataTable table={table} aria-label="Ballots" pagination={false}>
-      <DataTableAdvancedToolbar table={table}>
-        <DataTableFilterMenu table={table} />
-        <DataTableSortMenu table={table} />
-      </DataTableAdvancedToolbar>
+      <DataTableAdvancedToolbar table={table} />
     </DataTable>
   );
 }

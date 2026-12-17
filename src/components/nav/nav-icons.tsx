@@ -1,58 +1,51 @@
 "use client";
 
 import {
-  Building2,
-  CalendarDays,
-  CheckCircle2,
-  ClipboardList,
-  Clock,
-  Eye,
-  Gavel,
-  LayoutDashboard,
-  ListChecks,
-  MapPin,
-  School,
-  ScrollText,
-  Settings,
-  Shield,
-  Shuffle,
-  Trophy,
-  Upload,
-  UserCircle,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+  ApartmentOutlined,
+  AuditOutlined,
+  BankOutlined,
+  CalendarOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  DashboardOutlined,
+  EnvironmentOutlined,
+  EyeOutlined,
+  FileTextOutlined,
+  ProfileOutlined,
+  SafetyOutlined,
+  SettingOutlined,
+  SwapOutlined,
+  TeamOutlined,
+  TrophyOutlined,
+  UnorderedListOutlined,
+  UploadOutlined,
+  UserOutlined,
+} from "@ant-design/icons";
 import type { NavIconName } from "./nav-config";
 
-const icons: Record<NavIconName, LucideIcon> = {
-  LayoutDashboard,
-  Trophy,
-  CalendarDays,
-  Users,
-  School,
-  Gavel,
-  MapPin,
-  ClipboardList,
-  Shield,
-  ScrollText,
-  Settings,
-  Building2,
-  Clock,
-  ListChecks,
-  UserCircle,
-  Eye,
-  Shuffle,
-  CheckCircle2,
-  Upload,
+const icons: Record<NavIconName, typeof DashboardOutlined> = {
+  LayoutDashboard: DashboardOutlined,
+  Trophy: TrophyOutlined,
+  CalendarDays: CalendarOutlined,
+  Users: TeamOutlined,
+  School: BankOutlined,
+  Gavel: AuditOutlined,
+  MapPin: EnvironmentOutlined,
+  ClipboardList: FileTextOutlined,
+  Shield: SafetyOutlined,
+  ScrollText: ProfileOutlined,
+  Settings: SettingOutlined,
+  Building2: ApartmentOutlined,
+  Clock: ClockCircleOutlined,
+  ListChecks: UnorderedListOutlined,
+  UserCircle: UserOutlined,
+  Eye: EyeOutlined,
+  Shuffle: SwapOutlined,
+  CheckCircle2: CheckCircleOutlined,
+  Upload: UploadOutlined,
 };
 
-export function NavIcon({
-  name,
-  className,
-}: {
-  name: NavIconName;
-  className?: string;
-}) {
-  const Icon = icons[name] ?? LayoutDashboard;
-  return <Icon className={className} />;
+export function NavIcon({ name }: { name: NavIconName }) {
+  const Icon = icons[name];
+  return <Icon />;
 }

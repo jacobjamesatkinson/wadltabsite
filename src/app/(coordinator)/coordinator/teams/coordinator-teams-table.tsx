@@ -30,14 +30,7 @@ export function CoordinatorTeamsTable({ rows }: { rows: CoordinatorTeamRow[] }) 
           id: "name",
           accessorKey: "name",
           label: "Team",
-          cell: (row) => (
-            <Link
-              href={`/coordinator/teams/${row.id}`}
-              className="font-medium underline-offset-4 hover:underline"
-            >
-              {row.name}
-            </Link>
-          ),
+          cell: (row) => <Link href={`/coordinator/teams/${row.id}`}>{row.name}</Link>,
         },
         {
           id: "institution",
@@ -50,12 +43,9 @@ export function CoordinatorTeamsTable({ rows }: { rows: CoordinatorTeamRow[] }) 
           accessorKey: "division",
           label: "Division",
           variant: "select",
-          cell: (row) => (
-            <DivisionChip name={row.division} color={row.divisionChipColor} />
-          ),
+          cell: (row) => <DivisionChip name={row.division} color={row.divisionChipColor} />,
           compare: (a, b) =>
-            a.divisionSort - b.divisionSort ||
-            a.division.localeCompare(b.division),
+            a.divisionSort - b.divisionSort || a.division.localeCompare(b.division),
         },
         { id: "venue", accessorKey: "venue", label: "Venue" },
         { id: "timeslot", accessorKey: "timeslot", label: "Timeslot" },

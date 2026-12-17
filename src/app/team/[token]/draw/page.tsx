@@ -1,12 +1,5 @@
 import { PageHeader } from "@/components/page-header";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { StaticTable } from "@/components/static-table";
 import { loadTeamPortal, loadTeamPortalDraw } from "@/lib/team-portal/load";
 
 export default async function TeamPortalDrawPage({
@@ -20,50 +13,34 @@ export default async function TeamPortalDrawPage({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Draw"
-        description="Your published debates across all rounds"
+      <PageHeader title="Draw" description="Your published debates across all rounds" />
+      <StaticTable
+        ariaLabel="Your debates"
+        emptyText="No published debates for this team yet"
+        columns={[
+          { title: "Round" },
+          { title: "Date" },
+          { title: "Venue" },
+          { title: "Time" },
+          { title: "Room" },
+          { title: "Side" },
+          { title: "Opponent" },
+          { title: "Adjudicator" },
+        ]}
+        rows={rows.map((row) => ({
+          key: row.id,
+          cells: [
+            row.roundName,
+            row.date,
+            row.venue,
+            row.timeslot,
+            row.room,
+            row.side,
+            row.opponent,
+            row.adjudicators,
+          ],
+        }))}
       />
-      <div className="rounded-lg border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Round</TableHead>
-              <TableHead>Date</TableHead>
-              <TableHead>Venue</TableHead>
-              <TableHead>Time</TableHead>
-              <TableHead>Room</TableHead>
-              <TableHead>Side</TableHead>
-              <TableHead>Opponent</TableHead>
-              <TableHead>Adjudicator</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} className="text-muted-foreground">
-                  No published debates for this team yet
-                </TableCell>
-              </TableRow>
-            ) : (
-              rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell>{row.roundName}</TableCell>
-                  <TableCell>{row.date}</TableCell>
-                  <TableCell>{row.venue}</TableCell>
-                  <TableCell>{row.timeslot}</TableCell>
-                  <TableCell>{row.room}</TableCell>
-                  <TableCell>{row.side}</TableCell>
-                  <TableCell>{row.opponent}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {row.adjudicators}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
     </div>
   );
 }

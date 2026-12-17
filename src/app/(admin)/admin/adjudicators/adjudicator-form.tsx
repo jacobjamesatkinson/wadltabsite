@@ -1,25 +1,13 @@
 "use client";
 
+import { App, Button, Checkbox, Input, Modal } from "antd";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import {
-  createAdjudicator,
-  updateAdjudicatorProfile,
-} from "@/app/actions/adjudicators";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { createAdjudicator, updateAdjudicatorProfile } from "@/app/actions/adjudicators";
 import { unwrap } from "@/lib/action";
 
 export function AdjudicatorCreateForm() {
+  const { message } = App.useApp();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -29,25 +17,32 @@ export function AdjudicatorCreateForm() {
   const [loading, setLoading] = useState(false);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>Add adjudicator</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add adjudicator</DialogTitle>
-        </DialogHeader>
+    <>
+      <Button type="primary" onClick={() => setOpen(true)}>
+        Add adjudicator
+      </Button>
+      <Modal
+        open={open}
+        onCancel={() => setOpen(false)}
+        title="Add adjudicator"
+        footer={null}
+        destroyOnHidden
+      >
         <form
           className="space-y-3"
           onSubmit={async (e) => {
             e.preventDefault();
             setLoading(true);
             try {
-              unwrap(await createAdjudicator({
-                name,
-                email,
-                password: password || undefined,
-                qualifications: qualifications || undefined,
-              }));
-              toast.success("Adjudicator created");
+              unwrap(
+                await createAdjudicator({
+                  name,
+                  email,
+                  password: password || undefined,
+                  qualifications: qualifications || undefined,
+                })
+              );
+              message.success("Adjudicator created");
               setOpen(false);
               setName("");
               setEmail("");
@@ -55,19 +50,25 @@ export function AdjudicatorCreateForm() {
               setQualifications("");
               router.refresh();
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Failed");
+              message.error(err instanceof Error ? err.message : "Failed");
             } finally {
               setLoading(false);
             }
           }}
         >
           <div className="space-y-1">
-            <Label>Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            <label htmlFor="adjudicator-name">Name</label>
+            <Input
+              id="adjudicator-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
           </div>
           <div className="space-y-1">
-            <Label>Email</Label>
+            <label htmlFor="adjudicator-email">Email</label>
             <Input
+              id="adjudicator-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -75,8 +76,9 @@ export function AdjudicatorCreateForm() {
             />
           </div>
           <div className="space-y-1">
-            <Label>Password (optional)</Label>
+            <label htmlFor="adjudicator-password-optional">Password (optional)</label>
             <Input
+              id="adjudicator-password-optional"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -84,18 +86,19 @@ export function AdjudicatorCreateForm() {
             />
           </div>
           <div className="space-y-1">
-            <Label>Qualifications</Label>
+            <label htmlFor="adjudicator-qualifications">Qualifications</label>
             <Input
+              id="adjudicator-qualifications"
               value={qualifications}
               onChange={(e) => setQualifications(e.target.value)}
             />
           </div>
-          <Button type="submit" disabled={loading}>
+          <Button type="primary" htmlType="submit" disabled={loading}>
             {loading ? "Saving…" : "Create"}
           </Button>
         </form>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+    </>
   );
 }
 
@@ -110,6 +113,7 @@ export function AdjudicatorEditForm({
     active: boolean;
   };
 }) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(profile.name);
@@ -119,73 +123,84 @@ export function AdjudicatorEditForm({
   const [loading, setLoading] = useState(false);
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
+    <>
+      <Button
+        size="small"
+        onClick={() => {
+          setOpen(true);
+
           setName(profile.name);
           setQualifications(profile.qualifications ?? "");
           setNotes(profile.notes ?? "");
           setActive(profile.active);
-        }
-      }}
-    >
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>Edit</DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Edit adjudicator</DialogTitle>
-        </DialogHeader>
+        }}
+      >
+        Edit
+      </Button>
+      <Modal
+        open={open}
+        onCancel={() => setOpen(false)}
+        title="Edit adjudicator"
+        footer={null}
+        destroyOnHidden
+      >
         <form
           className="space-y-3"
           onSubmit={async (e) => {
             e.preventDefault();
             setLoading(true);
             try {
-              unwrap(await updateAdjudicatorProfile(profile.id, {
-                name,
-                qualifications,
-                notes,
-                active,
-              }));
-              toast.success("Adjudicator updated");
+              unwrap(
+                await updateAdjudicatorProfile(profile.id, {
+                  name,
+                  qualifications,
+                  notes,
+                  active,
+                })
+              );
+              message.success("Adjudicator updated");
               setOpen(false);
               router.refresh();
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Failed");
+              message.error(err instanceof Error ? err.message : "Failed");
             } finally {
               setLoading(false);
             }
           }}
         >
           <div className="space-y-1">
-            <Label>Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            <label htmlFor="adjudicator-name-2">Name</label>
+            <Input
+              id="adjudicator-name-2"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
           </div>
           <div className="space-y-1">
-            <Label>Qualifications</Label>
+            <label htmlFor="adjudicator-qualifications-2">Qualifications</label>
             <Input
+              id="adjudicator-qualifications-2"
               value={qualifications}
               onChange={(e) => setQualifications(e.target.value)}
             />
           </div>
           <div className="space-y-1">
-            <Label>Notes</Label>
-            <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={active}
-              onChange={(e) => setActive(e.target.checked)}
+            <label htmlFor="adjudicator-notes">Notes</label>
+            <Input
+              id="adjudicator-notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
             />
+          </div>
+          <Checkbox checked={active} onChange={(e) => setActive(e.target.checked)}>
             Active
-          </label>
-          <Button type="submit" disabled={loading}>
+          </Checkbox>
+          <Button type="primary" htmlType="submit" disabled={loading}>
             {loading ? "Saving…" : "Save"}
           </Button>
         </form>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+    </>
   );
 }

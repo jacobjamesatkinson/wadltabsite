@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { App, Button, Card } from "antd";
+import { LinkButton } from "@/components/link-button";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { toast } from "sonner";
 import { releaseDraw, unreleaseDraw } from "@/app/actions/draws";
-import { Button } from "@/components/ui/button";
 import { unwrap } from "@/lib/action";
 
 export function DisplayActions({
@@ -17,6 +16,7 @@ export function DisplayActions({
   drawStatus: "none" | "draft" | "published";
   blockers: string[];
 }) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -24,36 +24,45 @@ export function DisplayActions({
     startTransition(async () => {
       try {
         unwrap(await fn());
-        toast.success(label);
+        message.success(label);
         router.refresh();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed");
+        message.error(err instanceof Error ? err.message : "Failed");
       }
     });
 
   if (drawStatus === "none") {
     return (
-      <div className="flex flex-wrap items-center gap-3 border p-5">
-        <p className="text-sm text-muted-foreground">There is no draw to release yet.</p>
-        <Button render={<Link href={`/admin/rounds/${roundId}/draw`} />}>Create draw</Button>
-      </div>
+      <Card>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm text-muted-foreground">There is no draw to release yet.</p>
+          <LinkButton type="primary" href={`/admin/rounds/${roundId}/draw`}>
+            Create draw
+          </LinkButton>
+        </div>
+      </Card>
     );
   }
 
   if (drawStatus === "published") {
     return (
-      <div className="flex flex-wrap items-center gap-3 border p-5">
-        <p className="w-full text-sm text-muted-foreground">
-          The draw is live on the public board and in coordinator and adjudicator dashboards.
-          Unrelease to hide it while you make changes, or edit matchups and allocations directly.
-        </p>
-        <Button variant="outline" disabled={pending} onClick={() => run("Draw unreleased", () => unreleaseDraw(roundId))}>
-          {pending ? "Working…" : "Unrelease draw"}
-        </Button>
-        <Button variant="destructive" render={<Link href={`/admin/rounds/${roundId}/draw/delete`} />}>
-          Delete draw
-        </Button>
-      </div>
+      <Card>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="w-full text-sm text-muted-foreground">
+            The draw is live on the public board and in coordinator and adjudicator dashboards.
+            Unrelease to hide it while you make changes, or edit matchups and allocations directly.
+          </p>
+          <Button
+            disabled={pending}
+            onClick={() => run("Draw unreleased", () => unreleaseDraw(roundId))}
+          >
+            {pending ? "Working…" : "Unrelease draw"}
+          </Button>
+          <LinkButton danger href={`/admin/rounds/${roundId}/draw/delete`}>
+            Delete draw
+          </LinkButton>
+        </div>
+      </Card>
     );
   }
 
@@ -69,7 +78,11 @@ export function DisplayActions({
           ))}
         </ul>
       ) : null}
-      <Button disabled={pending || blockers.length > 0} onClick={() => run("Draw released", () => releaseDraw(roundId))}>
+      <Button
+        type="primary"
+        disabled={pending || blockers.length > 0}
+        onClick={() => run("Draw released", () => releaseDraw(roundId))}
+      >
         {pending ? "Releasing…" : "Release draw"}
       </Button>
     </div>

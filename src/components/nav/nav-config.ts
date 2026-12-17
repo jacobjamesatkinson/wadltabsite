@@ -1,6 +1,6 @@
 import type { Permission } from "@/lib/permissions/types";
 
-/** Icon names only — Lucide components cannot cross the Server/Client boundary. */
+/** Icon names only — icon components cannot cross the Server/Client boundary. */
 export type NavIconName =
   | "LayoutDashboard"
   | "Trophy"

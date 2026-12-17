@@ -1,3 +1,4 @@
+import { Alert, Card } from "antd";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { adjudicatorAvailability, competitionTimeslots, rounds } from "@/db/schema";
@@ -16,22 +17,31 @@ export default async function AvailabilityPage() {
     return (
       <div className="space-y-4">
         <PageHeader title="Availability" />
-        <p className="text-sm text-muted-foreground">
-          No adjudicator profile is linked to your account. Ask an administrator.
-        </p>
+        <Alert
+          type="warning"
+          showIcon
+          title="No adjudicator profile is linked to your account. Ask an administrator."
+        />
       </div>
     );
   }
 
   const competition = await ensureSiteCompetition();
   const [roundRows, slots, avail] = await Promise.all([
-    db.select().from(rounds).where(eq(rounds.competitionId, competition.id)).orderBy(asc(rounds.number)),
+    db
+      .select()
+      .from(rounds)
+      .where(eq(rounds.competitionId, competition.id))
+      .orderBy(asc(rounds.number)),
     db
       .select()
       .from(competitionTimeslots)
       .where(eq(competitionTimeslots.competitionId, competition.id))
       .orderBy(asc(competitionTimeslots.sortOrder), asc(competitionTimeslots.startsAt)),
-    db.select().from(adjudicatorAvailability).where(eq(adjudicatorAvailability.adjudicatorId, profile.id)),
+    db
+      .select()
+      .from(adjudicatorAvailability)
+      .where(eq(adjudicatorAvailability.adjudicatorId, profile.id)),
   ]);
   const availMap = new Map(avail.map((a) => [`${a.roundId}|${a.timeslotId}`, a.available]));
   // Rounds that are still open for allocation (not yet released) come first.
@@ -45,17 +55,22 @@ export default async function AvailabilityPage() {
         description="Mark the timeslots you can adjudicate in each round. You are available unless you say otherwise."
       />
       {slots.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No timeslots have been set up yet.</p>
+        <Alert type="info" showIcon title="No timeslots have been set up yet." />
       ) : null}
       {[...upcoming, ...past].map((round) => (
-        <section key={round.id} className="space-y-2">
-          <h2 className="flex items-baseline gap-2 text-sm font-semibold">
-            {round.name}
-            {round.drawStatus === "published" ? (
-              <span className="text-xs font-normal text-muted-foreground">draw released</span>
-            ) : null}
-          </h2>
-          <ul className="divide-y border">
+        <Card
+          key={round.id}
+          styles={{ body: { padding: 0 } }}
+          title={
+            <span className="flex items-baseline gap-2">
+              {round.name}
+              {round.drawStatus === "published" ? (
+                <span className="text-xs font-normal text-muted-foreground">draw released</span>
+              ) : null}
+            </span>
+          }
+        >
+          <ul className="divide-y">
             {slots.map((s) => (
               <li key={s.id} className="flex items-center justify-between px-4 py-2.5">
                 <p className="font-medium">{formatTimeslotTime(s.startsAt)}</p>
@@ -69,7 +84,7 @@ export default async function AvailabilityPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       ))}
     </div>
   );

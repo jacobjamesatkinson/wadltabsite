@@ -1,308 +1,150 @@
 "use client";
 
-import {
-  type Cell,
-  type ColumnPinningPosition,
-  FlexRender,
-  type Header,
-  type ReactTable,
-  type Row,
-  type RowData,
-  Subscribe,
-} from "@tanstack/react-table";
-import { cn } from "@/lib/utils";
-import * as React from "react";
-
+import { FlexRender, type ReactTable, type Row, type RowData } from "@tanstack/react-table";
+import { Pagination, Table, type TableProps } from "antd";
 import type { DataTableFeatures } from "@/lib/data-table-features";
+import { getVisibleSelectedRows } from "@/lib/data-table-utils";
 
-import {
-  getAriaSort,
-  getColumnPinningStyle,
-  getColumnSizingStyle,
-  getVisibleSelectedRows,
-} from "@/lib/data-table-utils";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
-import { useDirection } from "@/components/ui/direction";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+const PAGE_SIZE_OPTIONS = [
+  ...[10, 20, 30, 40, 50].map((value) => ({ label: `${value} / page`, value })),
+  { label: "All rows", value: Number.MAX_SAFE_INTEGER },
+];
 
-interface DataTableProps<
-  TData extends RowData,
-> extends React.ComponentProps<"div"> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
-  actionBar?: React.ReactNode;
-  /** Set false to hide pagination (e.g. show all rows). */
-  pagination?: boolean | { pageSizeOptions?: number[] };
-}
-
+/**
+ * Renders a TanStack table with Ant Design. TanStack owns filtering, sorting, paging
+ * and selection (and their URL state); Ant Design only displays the result.
+ */
 export function DataTable<TData extends RowData>({
   table,
   actionBar,
   pagination = true,
+  selectable = false,
   children,
-  className,
   "aria-label": ariaLabel,
-  "aria-labelledby": ariaLabelledBy,
-  ...props
-}: DataTableProps<TData>) {
-  const dir = useDirection();
-  const showPagination = pagination !== false;
-  const pageSizeOptions =
-    typeof pagination === "object" ? pagination.pageSizeOptions : undefined;
-
+}: {
+  table: ReactTable<DataTableFeatures, TData, unknown>;
+  actionBar?: React.ReactNode;
+  /** Set false to hide pagination (e.g. show all rows). */
+  pagination?: boolean;
+  selectable?: boolean;
+  /** Toolbar shown above the table. */
+  children?: React.ReactNode;
+  "aria-label": string;
+}) {
   return (
-    <div
-      data-slot="data-table"
-      dir={dir}
-      className={cn("flex w-full flex-col gap-2.5 overflow-auto", className)}
-      {...props}
-    >
+    <div className="flex min-w-0 flex-col gap-3">
       {children}
-      <div className="isolate overflow-hidden border">
-        <DataTableLayout
-          table={table}
-          aria-label={ariaLabel}
-          aria-labelledby={ariaLabelledBy}
-        >
-          <DataTableHeader table={table} />
-          <DataTableBody table={table} />
-        </DataTableLayout>
-      </div>
-      <div className="flex flex-col gap-2.5">
-        {showPagination ? (
-          <DataTablePagination
-            table={table}
-            pageSizeOptions={pageSizeOptions}
+      <table.Subscribe
+        selector={(state) => ({
+          columnVisibility: state.columnVisibility,
+          rowSelection: state.rowSelection,
+          sorting: state.sorting,
+        })}
+      >
+        {({ rowSelection, sorting }) => (
+          <Table<Row<DataTableFeatures, TData>>
+            bordered
+            size="medium"
+            aria-label={ariaLabel}
+            rowKey="id"
+            scroll={{ x: "max-content" }}
+            pagination={false}
+            locale={{ emptyText: "No results." }}
+            dataSource={table.getRowModel().rows}
+            columns={table.getFlatHeaders().map((header) => {
+              const { column } = header;
+              const sort = sorting.find((item) => item.id === column.id);
+              return {
+                key: column.id,
+                title: <FlexRender header={header} />,
+                // `multiple` keeps existing sorts when another header is clicked.
+                sorter: column.getCanSort() ? { multiple: 1 } : undefined,
+                sortOrder: sort ? (sort.desc ? "descend" : "ascend") : null,
+                render: (_, row) => {
+                  const cell = row.getVisibleCells().find((cell) => cell.column.id === column.id);
+                  return cell ? <FlexRender cell={cell} /> : null;
+                },
+              };
+            })}
+            onChange={(_pagination, _filters, sorter) => {
+              const next = new Map(
+                (Array.isArray(sorter) ? sorter : [sorter])
+                  .filter((item) => item.order)
+                  .map((item) => [String(item.columnKey), item.order === "descend"])
+              );
+              table.setSorting((prev) => {
+                const kept = prev.filter((item) => next.has(item.id)).map((item) => item.id);
+                const added = [...next.keys()].filter((id) => !kept.includes(id));
+                return [...kept, ...added].map((id) => ({ id, desc: next.get(id)! }));
+              });
+            }}
+            rowSelection={selectable ? getRowSelection(table, rowSelection) : undefined}
           />
-        ) : null}
-        {actionBar ? (
-          <DataTableActionBar table={table} actionBar={actionBar} />
-        ) : null}
-      </div>
+        )}
+      </table.Subscribe>
+      {pagination ? <TablePagination table={table} selectable={selectable} /> : null}
+      {actionBar ? (
+        <table.Subscribe selector={() => getVisibleSelectedRows(table).length > 0}>
+          {(hasVisibleSelection) => (hasVisibleSelection ? actionBar : null)}
+        </table.Subscribe>
+      ) : null}
     </div>
   );
 }
 
-interface DataTableLayoutProps<TData extends RowData> extends Pick<
-  React.ComponentProps<"table">,
-  "aria-label" | "aria-labelledby"
-> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
-  children: React.ReactNode;
+function getRowSelection<TData extends RowData>(
+  table: ReactTable<DataTableFeatures, TData, unknown>,
+  selection: Record<string, boolean | undefined>
+): TableProps<Row<DataTableFeatures, TData>>["rowSelection"] {
+  return {
+    selectedRowKeys: Object.keys(selection).filter((id) => selection[id]),
+    // Rows hidden by a filter or page stay selected.
+    preserveSelectedRowKeys: true,
+    onChange: (keys) =>
+      table.setRowSelection(Object.fromEntries(keys.map((key) => [String(key), true]))),
+    getCheckboxProps: () => ({ "aria-label": "Select row" }),
+  };
 }
 
-function DataTableLayout<TData extends RowData>({
+function TablePagination<TData extends RowData>({
   table,
-  children,
-  ...props
-}: DataTableLayoutProps<TData>) {
+  selectable,
+}: {
+  table: ReactTable<DataTableFeatures, TData, unknown>;
+  selectable: boolean;
+}) {
   return (
     <table.Subscribe
       selector={(state) => ({
-        columnOrder: state.columnOrder,
-        columnPinning: state.columnPinning,
-        columnSizing: state.columnSizing,
-        columnVisibility: state.columnVisibility,
+        pagination: state.pagination,
+        selected: table.getSelectedRowIds().length,
+        visibleSelected: getVisibleSelectedRows(table).length,
       })}
     >
-      {() => (
-        <Table
-          className="table-fixed"
-          style={getColumnSizingStyle(table)}
-          {...props}
-        >
-          {children}
-        </Table>
+      {({ pagination, selected, visibleSelected }) => (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span role="status" className="text-sm text-muted-foreground">
+            {selectable
+              ? `${selected} ${selected === 1 ? "row" : "rows"} selected${
+                  selected > visibleSelected ? ` (${selected - visibleSelected} not shown)` : ""
+                }.`
+              : null}
+          </span>
+          <Pagination
+            size="small"
+            current={pagination.pageIndex + 1}
+            pageSize={pagination.pageSize}
+            total={table.getPrePaginatedRowModel().rows.length}
+            showSizeChanger={{ options: PAGE_SIZE_OPTIONS, "aria-label": "Rows per page" }}
+            onChange={(page, pageSize) =>
+              table.setPagination({
+                pageIndex: pageSize === pagination.pageSize ? page - 1 : 0,
+                pageSize,
+              })
+            }
+          />
+        </div>
       )}
     </table.Subscribe>
   );
-}
-
-interface DataTableHeaderProps<TData extends RowData> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
-}
-
-function DataTableHeader<TData extends RowData>({
-  table,
-}: DataTableHeaderProps<TData>) {
-  return (
-    <table.Subscribe
-      selector={(state) => ({
-        columnOrder: state.columnOrder,
-        columnPinning: state.columnPinning,
-        columnVisibility: state.columnVisibility,
-        rowSelection: state.rowSelection,
-      })}
-    >
-      {() => (
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id} className="group/row">
-              {headerGroup.headers.map((header) => (
-                <DataTableHeadCell
-                  key={header.id}
-                  header={header}
-                  pinned={header.column.getIsPinned()}
-                />
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-      )}
-    </table.Subscribe>
-  );
-}
-
-interface DataTableHeadCellProps<TData extends RowData> {
-  header: Header<DataTableFeatures, TData>;
-  pinned: ColumnPinningPosition;
-}
-
-function DataTableHeadCell<TData extends RowData>({
-  header,
-  pinned,
-}: DataTableHeadCellProps<TData>) {
-  return (
-    <Subscribe
-      source={header.column.table.atoms.sorting}
-      selector={(sorting) => getAriaSort(sorting, header.column.id)}
-    >
-      {(ariaSort) => (
-        <TableHead
-          aria-sort={ariaSort}
-          colSpan={header.colSpan}
-          className={getCellClassName(pinned)}
-          style={getColumnPinningStyle(header.column)}
-        >
-          {header.isPlaceholder ? null : <FlexRender header={header} />}
-        </TableHead>
-      )}
-    </Subscribe>
-  );
-}
-
-interface DataTableBodyProps<TData extends RowData> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
-}
-
-function DataTableBody<TData extends RowData>({
-  table,
-}: DataTableBodyProps<TData>) {
-  const rows = table.getRowModel().rows;
-
-  if (!rows.length) {
-    return (
-      <Subscribe source={table.atoms.columnVisibility}>
-        {() => (
-          <TableBody>
-            <TableRow>
-              <TableCell
-                colSpan={table.getVisibleLeafColumns().length || 1}
-                className="h-24 text-center"
-              >
-                No results.
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        )}
-      </Subscribe>
-    );
-  }
-
-  return (
-    <TableBody>
-      {rows.map((row) => (
-        <DataTableRow key={row.id} row={row} />
-      ))}
-    </TableBody>
-  );
-}
-
-interface DataTableRowProps<TData extends RowData> {
-  row: Row<DataTableFeatures, TData>;
-}
-
-const DataTableRow = React.memo(DataTableRowImpl) as typeof DataTableRowImpl;
-
-function DataTableRowImpl<TData extends RowData>({
-  row,
-}: DataTableRowProps<TData>) {
-  return (
-    <Subscribe
-      source={row.table.store}
-      selector={(state) => ({
-        columnOrder: state.columnOrder,
-        columnPinning: state.columnPinning,
-        columnVisibility: state.columnVisibility,
-        isSelected: state.rowSelection[row.id] === true,
-      })}
-    >
-      {({ isSelected }) => (
-        <TableRow
-          data-state={isSelected ? "selected" : undefined}
-          className="group/row"
-        >
-          {row.getVisibleCells().map((cell) => (
-            <DataTableCell
-              key={cell.id}
-              cell={cell}
-              pinned={cell.column.getIsPinned()}
-              isSelected={isSelected}
-            />
-          ))}
-        </TableRow>
-      )}
-    </Subscribe>
-  );
-}
-
-interface DataTableCellProps<TData extends RowData> {
-  cell: Cell<DataTableFeatures, TData>;
-  pinned: ColumnPinningPosition;
-  /** Busts memo when row selection changes so select checkboxes update. */
-  isSelected?: boolean;
-}
-
-const DataTableCell = React.memo(DataTableCellImpl) as typeof DataTableCellImpl;
-
-function DataTableCellImpl<TData extends RowData>({
-  cell,
-  pinned,
-}: DataTableCellProps<TData>) {
-  return (
-    <TableCell
-      className={getCellClassName(pinned)}
-      style={getColumnPinningStyle(cell.column)}
-    >
-      <FlexRender cell={cell} />
-    </TableCell>
-  );
-}
-
-interface DataTableActionBarProps<TData extends RowData> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
-  actionBar: React.ReactNode;
-}
-
-function DataTableActionBar<TData extends RowData>({
-  table,
-  actionBar,
-}: DataTableActionBarProps<TData>) {
-  return (
-    <table.Subscribe selector={() => getVisibleSelectedRows(table).length > 0}>
-      {(hasVisibleSelectedRows) => (hasVisibleSelectedRows ? actionBar : null)}
-    </table.Subscribe>
-  );
-}
-
-function getCellClassName(pinned: ColumnPinningPosition) {
-  return pinned
-    ? "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"
-    : "overflow-hidden";
 }

@@ -1,10 +1,10 @@
 "use client";
 
+import { Tag } from "antd";
 import type { ColumnDef } from "@tanstack/react-table";
 import { deleteAccount } from "@/app/actions/accounts";
 import { DeleteButton } from "@/components/delete-button";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
-import { Badge } from "@/components/ui/badge";
 import { unwrap } from "@/lib/action";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { AppRole } from "@/lib/permissions/types";
@@ -75,9 +75,7 @@ export function AccountsTable({
           label: "Status",
           variant: "select",
           cell: (row) => (
-            <Badge variant={row.status === "active" ? "default" : "secondary"}>
-              {row.status}
-            </Badge>
+            <Tag color={row.status === "active" ? "success" : "default"}>{row.status}</Tag>
           ),
         },
         {
@@ -86,11 +84,11 @@ export function AccountsTable({
           label: "Roles",
           cell: (row) =>
             row.roles.length === 0 ? (
-              <Badge variant="outline">none</Badge>
+              <Tag>none</Tag>
             ) : (
               <span className="inline-flex flex-wrap gap-1">
                 {row.roles.map((role) => (
-                  <Badge key={role.id} variant="outline">
+                  <Tag key={role.id}>
                     {role.role}
                     {role.institutionId
                       ? `:${institutions.find((i) => i.id === role.institutionId)?.shortName ?? "?"}`
@@ -98,7 +96,7 @@ export function AccountsTable({
                     {role.venueId
                       ? `:${venues.find((v) => v.id === role.venueId)?.name ?? "?"}`
                       : ""}
-                  </Badge>
+                  </Tag>
                 ))}
               </span>
             ),

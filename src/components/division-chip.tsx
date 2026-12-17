@@ -1,5 +1,4 @@
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { Tag } from "antd";
 
 /** Pick black/white label text for readable contrast on a hex background. */
 export function chipLabelColor(hex: string | null | undefined): string {
@@ -21,35 +20,24 @@ export function chipLabelColor(hex: string | null | undefined): string {
   return luminance > 0.55 ? "#111827" : "#ffffff";
 }
 
-export function DivisionChip({
-  name,
-  color,
-  className,
-}: {
-  name: string;
-  color?: string | null;
-  className?: string;
-}) {
+export function DivisionChip({ name, color }: { name: string; color?: string | null }) {
   if (!name || name === "—") {
     return <span className="text-muted-foreground">—</span>;
   }
-  if (!color) {
-    return (
-      <Badge variant="secondary" className={cn("font-medium", className)}>
-        {name}
-      </Badge>
-    );
-  }
   return (
-    <Badge
-      variant="outline"
-      className={cn("border-transparent font-medium", className)}
-      style={{
-        backgroundColor: color,
-        color: chipLabelColor(color),
-      }}
+    <Tag
+      className="me-0! font-medium"
+      style={
+        color
+          ? {
+              backgroundColor: color,
+              borderColor: "transparent",
+              color: chipLabelColor(color),
+            }
+          : undefined
+      }
     >
       {name}
-    </Badge>
+    </Tag>
   );
 }

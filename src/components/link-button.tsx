@@ -1,17 +1,22 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import type { ComponentProps } from "react";
+"use client";
 
-type ButtonProps = ComponentProps<typeof Button>;
+import { Button, type ButtonProps } from "antd";
+import { useRouter } from "next/navigation";
 
-export function LinkButton({
-  href,
-  children,
-  ...props
-}: Omit<ButtonProps, "render"> & { href: string; children: React.ReactNode }) {
+/** Ant Design button that is a real link and navigates client-side. */
+export function LinkButton({ href, ...props }: ButtonProps & { href: string }) {
+  const router = useRouter();
   return (
-    <Button nativeButton={false} render={<Link href={href} />} {...props}>
-      {children}
-    </Button>
+    <Button
+      {...props}
+      href={href}
+      onMouseEnter={() => router.prefetch(href)}
+      onClick={(event) => {
+        // Let the browser handle "open in new tab" and similar.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        router.push(href);
+      }}
+    />
   );
 }

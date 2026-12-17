@@ -1,9 +1,8 @@
+import { LinkButton } from "@/components/link-button";
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { db } from "@/db";
 import { loadRoundAvailability } from "@/app/actions/availability";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { RoundStepNav } from "../round-step-nav";
 import { AvailabilityPanel } from "./availability-panel";
 
@@ -22,18 +21,14 @@ export default async function RoundAvailabilityPage({
 
   return (
     <div className="space-y-6">
-      <RoundStepNav
-        roundId={roundId}
-        roundName={round.name}
-        current="availability"
-      />
+      <RoundStepNav roundId={roundId} roundName={round.name} current="availability" />
       <PageHeader
         title="Availability"
         description="Select who and which rooms are available for this round. Unavailable teams are ignored when generating the draw."
         actions={
-          <Button render={<Link href={`/admin/rounds/${roundId}/draw`} />}>
+          <LinkButton type="primary" href={`/admin/rounds/${roundId}/draw`}>
             Next: Generate draw
-          </Button>
+          </LinkButton>
         }
       />
       <AvailabilityPanel

@@ -1,9 +1,9 @@
 "use client";
 
+import { Tag } from "antd";
 import Link from "next/link";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
 import { DivisionChip } from "@/components/division-chip";
-import { Badge } from "@/components/ui/badge";
 
 export type InstitutionTeamRow = {
   id: string;
@@ -40,12 +40,9 @@ export function InstitutionTeamsTable({ rows }: { rows: InstitutionTeamRow[] }) 
           id: "division",
           accessorKey: "division",
           label: "Division",
-          cell: (row) => (
-            <DivisionChip name={row.division} color={row.divisionChipColor} />
-          ),
+          cell: (row) => <DivisionChip name={row.division} color={row.divisionChipColor} />,
           compare: (a, b) =>
-            a.divisionSort - b.divisionSort ||
-            a.division.localeCompare(b.division),
+            a.divisionSort - b.divisionSort || a.division.localeCompare(b.division),
         },
         { id: "record", accessorKey: "record", label: "W–L" },
         {
@@ -54,9 +51,7 @@ export function InstitutionTeamsTable({ rows }: { rows: InstitutionTeamRow[] }) 
           label: "Status",
           variant: "select",
           cell: (row) => (
-            <Badge variant={row.status === "active" ? "default" : "secondary"}>
-              {row.status}
-            </Badge>
+            <Tag color={row.status === "active" ? "success" : "default"}>{row.status}</Tag>
           ),
         },
       ]}

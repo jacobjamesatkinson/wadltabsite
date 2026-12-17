@@ -1,20 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDownOutlined, ArrowUpOutlined } from "@ant-design/icons";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table/data-table";
-import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Button, Tooltip } from "antd";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { DivisionChip } from "@/components/division-chip";
-import { cn } from "@/lib/utils";
 
 export type RoundResultCell = {
   outcome: "won" | "lost";
@@ -45,23 +39,19 @@ function ResultMark({ cell }: { cell: RoundResultCell }) {
   const won = cell.outcome === "won";
   const label = `${won ? "Won" : "Lost"} against ${cell.opponent}`;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            className="inline-flex items-center justify-center rounded-md p-1 hover:bg-muted"
-            aria-label={label}
-          />
+    <Tooltip title={label}>
+      <Button
+        type="text"
+        size="small"
+        aria-label={label}
+        icon={
+          won ? (
+            <ArrowUpOutlined className="text-emerald-700!" />
+          ) : (
+            <ArrowDownOutlined className="text-red-700!" />
+          )
         }
-      >
-        {won ? (
-          <ArrowUp className="size-4 text-emerald-600" />
-        ) : (
-          <ArrowDown className="size-4 text-red-600" />
-        )}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      />
     </Tooltip>
   );
 }
@@ -95,25 +85,19 @@ export function CoordinatorResultsTable({
       .map(([value]) => ({ label: value, value }));
   }, [rows]);
 
-  const columns = React.useMemo<
-    ColumnDef<DataTableFeatures, CoordinatorResultsRow>[]
-  >(
+  const columns = React.useMemo<ColumnDef<DataTableFeatures, CoordinatorResultsRow>[]>(
     () => [
       {
         id: "name",
         accessorKey: "name",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Team" />
-        ),
+        header: "Team",
         meta: { label: "Team", variant: "text", placeholder: "Search teams…" },
         enableColumnFilter: true,
       },
       {
         id: "institution",
         accessorKey: "institution",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Institution" />
-        ),
+        header: "Institution",
         meta: {
           label: "Institution",
           variant: "multiSelect",
@@ -124,19 +108,11 @@ export function CoordinatorResultsTable({
       {
         id: "division",
         accessorKey: "division",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Division" />
-        ),
+        header: "Division",
         cell: ({ row }) => (
-          <DivisionChip
-            name={row.original.division}
-            color={row.original.divisionChipColor}
-          />
+          <DivisionChip name={row.original.division} color={row.original.divisionChipColor} />
         ),
-        sortFn: (
-          a: { original: CoordinatorResultsRow },
-          b: { original: CoordinatorResultsRow }
-        ) =>
+        sortFn: (a: { original: CoordinatorResultsRow }, b: { original: CoordinatorResultsRow }) =>
           a.original.divisionSort - b.original.divisionSort ||
           a.original.division.localeCompare(b.original.division),
         meta: {
@@ -149,34 +125,26 @@ export function CoordinatorResultsTable({
       {
         id: "record",
         accessorKey: "record",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="W–L" />
-        ),
+        header: "W–L",
         meta: { label: "W–L", variant: "text" },
         enableColumnFilter: false,
       },
-      ...rounds.map(
-        (round): ColumnDef<DataTableFeatures, CoordinatorResultsRow> => ({
-          id: round.id,
-          accessorFn: (row) => row.results[round.id]?.outcome ?? "",
-          header: ({ column }) => (
-            <DataTableColumnHeader column={column} label={round.name} />
-          ),
-          cell: ({ row }) => (
-            <ResultMark cell={row.original.results[round.id] ?? null} />
-          ),
-          meta: {
-            label: round.name,
-            variant: "select",
-            options: [
-              { label: "Won", value: "won" },
-              { label: "Lost", value: "lost" },
-            ],
-          },
-          enableColumnFilter: true,
-          enableSorting: false,
-        })
-      ),
+      ...rounds.map((round): ColumnDef<DataTableFeatures, CoordinatorResultsRow> => ({
+        id: round.id,
+        accessorFn: (row) => row.results[round.id]?.outcome ?? "",
+        header: round.name,
+        cell: ({ row }) => <ResultMark cell={row.original.results[round.id] ?? null} />,
+        meta: {
+          label: round.name,
+          variant: "select",
+          options: [
+            { label: "Won", value: "won" },
+            { label: "Lost", value: "lost" },
+          ],
+        },
+        enableColumnFilter: true,
+        enableSorting: false,
+      })),
     ],
     [rounds, institutionOptions, divisionOptions]
   );
@@ -199,12 +167,7 @@ export function CoordinatorResultsTable({
   });
 
   return (
-    <DataTable
-      table={table}
-      aria-label="Institution results"
-      pagination={false}
-      className={cn("text-[15px] [&_td]:px-3 [&_td]:py-2 [&_th]:px-3")}
-    >
+    <DataTable table={table} aria-label="Institution results" pagination={false}>
       <DataTableToolbar table={table} />
     </DataTable>
   );

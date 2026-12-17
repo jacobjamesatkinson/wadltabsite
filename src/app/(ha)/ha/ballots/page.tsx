@@ -1,3 +1,5 @@
+import { RoundNav } from "@/components/round-nav";
+import { EmptyNote } from "@/components/empty-note";
 import { asc, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { ballots, rounds, user } from "@/db/schema";
@@ -5,7 +7,6 @@ import { PageHeader } from "@/components/page-header";
 import { requireAuth } from "@/lib/auth/session";
 import { canManageVenue } from "@/lib/permissions";
 import { loadDrawView } from "@/lib/draw/view";
-import { HaRoundNav } from "../ha-round-nav";
 import { HaBallotsTable, type HaBallotRow } from "./ha-ballots-table";
 
 export default async function HaBallotsPage({
@@ -53,17 +54,15 @@ export default async function HaBallotsPage({
         : "unconfirmed";
     const institutions = [
       ...new Set(
-        [d.affirmative?.institutionName, d.negative?.institutionName].filter(
-          (n): n is string => Boolean(n)
+        [d.affirmative?.institutionName, d.negative?.institutionName].filter((n): n is string =>
+          Boolean(n)
         )
       ),
     ].join(", ");
     const enteredBy = live
-      ? (live.adjudicatorId
-          ? adjNameById.get(live.adjudicatorId)
-          : null) ??
+      ? ((live.adjudicatorId ? adjNameById.get(live.adjudicatorId) : null) ??
         userName.get(live.submittedByUserId ?? "") ??
-        "—"
+        "—")
       : "—";
 
     return {
@@ -81,9 +80,7 @@ export default async function HaBallotsPage({
       affirmative: d.affirmative?.name ?? "Missing",
       negative: d.negative?.name ?? "Missing",
       incomplete: !d.affirmative || !d.negative,
-      score: live
-        ? `${live.affirmativePoints ?? "—"}–${live.negativePoints ?? "—"}`
-        : "—",
+      score: live ? `${live.affirmativePoints ?? "—"}–${live.negativePoints ?? "—"}` : "—",
       enteredBy,
       ballotId: live?.id ?? null,
     };
@@ -93,16 +90,13 @@ export default async function HaBallotsPage({
   const confirmed = rows.filter((r) => r.status === "confirmed").length;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
-      <HaRoundNav
-        rounds={withDraw.map((r) => ({
-          id: r.id,
-          name: r.name,
-          number: r.number,
-        }))}
-        activeRoundId={active?.id ?? null}
-        basePath="/ha/ballots"
+    <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+      <RoundNav
         label="Ballots by round"
+        emptyText="No rounds yet"
+        rounds={withDraw.map(({ id, name }) => ({ id, name }))}
+        activeRoundId={active?.id ?? null}
+        links={Object.fromEntries(withDraw.map(({ id }) => [id, `/ha/ballots?round=${id}`]))}
       />
 
       <div className="space-y-6">
@@ -115,13 +109,9 @@ export default async function HaBallotsPage({
           }
         />
         {!active ? (
-          <div className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
-            No rounds with a draw yet
-          </div>
+          <EmptyNote>No rounds with a draw yet</EmptyNote>
         ) : rows.length === 0 ? (
-          <div className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
-            No debates in this round
-          </div>
+          <EmptyNote>No debates in this round</EmptyNote>
         ) : (
           <HaBallotsTable data={rows} />
         )}

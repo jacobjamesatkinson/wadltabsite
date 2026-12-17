@@ -1,22 +1,9 @@
 "use client";
 
+import { App, Button, Input, Modal, Select } from "antd";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import {
-  assignCoordinatorInstitution,
-  createAccount,
-} from "@/app/actions/accounts";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { assignCoordinatorInstitution, createAccount } from "@/app/actions/accounts";
 import { unwrap } from "@/lib/action";
 
 type UserOpt = { id: string; name: string; email: string };
@@ -28,6 +15,7 @@ export function InstitutionCoordinatorForm({
   institutionId: string;
   availableUsers: UserOpt[];
 }) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"assign" | "create">("assign");
@@ -46,34 +34,36 @@ export function InstitutionCoordinatorForm({
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) reset();
-      }}
-    >
-      <DialogTrigger render={<Button size="sm" />}>
+    <>
+      <Button
+        type="primary"
+        size="small"
+        onClick={() => {
+          setOpen(true);
+          reset();
+        }}
+      >
         Add coordinator
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add coordinator</DialogTitle>
-        </DialogHeader>
+      </Button>
+      <Modal
+        open={open}
+        onCancel={() => setOpen(false)}
+        title="Add coordinator"
+        footer={null}
+        destroyOnHidden
+      >
         <div className="flex gap-2">
           <Button
-            type="button"
-            size="sm"
-            variant={mode === "assign" ? "default" : "outline"}
+            size="small"
+            type={mode === "assign" ? "primary" : "default"}
             disabled={availableUsers.length === 0}
             onClick={() => setMode("assign")}
           >
             Existing account
           </Button>
           <Button
-            type="button"
-            size="sm"
-            variant={mode === "create" ? "default" : "outline"}
+            size="small"
+            type={mode === "create" ? "primary" : "default"}
             onClick={() => setMode("create")}
           >
             New account
@@ -88,21 +78,23 @@ export function InstitutionCoordinatorForm({
               if (mode === "assign") {
                 if (!userId) throw new Error("Select a user");
                 unwrap(await assignCoordinatorInstitution(userId, institutionId));
-                toast.success("Coordinator assigned");
+                message.success("Coordinator assigned");
               } else {
-                unwrap(await createAccount({
-                  name,
-                  email,
-                  password,
-                  role: "coordinator",
-                  institutionIds: [institutionId],
-                }));
-                toast.success("Coordinator account created");
+                unwrap(
+                  await createAccount({
+                    name,
+                    email,
+                    password,
+                    role: "coordinator",
+                    institutionIds: [institutionId],
+                  })
+                );
+                message.success("Coordinator account created");
               }
               setOpen(false);
               router.refresh();
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Failed");
+              message.error(err instanceof Error ? err.message : "Failed");
             } finally {
               setLoading(false);
             }
@@ -110,34 +102,34 @@ export function InstitutionCoordinatorForm({
         >
           {mode === "assign" ? (
             <div className="space-y-1">
-              <Label>Account</Label>
-              <select
-                className="flex h-8 w-full rounded-lg border px-2 text-sm"
+              <label htmlFor="coordinator-account">Account</label>
+              <Select
+                id="coordinator-account"
+                className="w-full"
                 value={userId}
-                onChange={(e) => setUserId(e.target.value)}
-                required
-              >
-                <option value="">Select user…</option>
-                {availableUsers.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name} ({u.email})
-                  </option>
-                ))}
-              </select>
+                onChange={setUserId}
+                showSearch={{ optionFilterProp: "label" }}
+                options={[
+                  { value: "", label: "Select user…" },
+                  ...availableUsers.map((u) => ({ value: u.id, label: `${u.name} (${u.email})` })),
+                ]}
+              />
             </div>
           ) : (
             <>
               <div className="space-y-1">
-                <Label>Name</Label>
+                <label htmlFor="coordinator-name">Name</label>
                 <Input
+                  id="coordinator-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
                 />
               </div>
               <div className="space-y-1">
-                <Label>Email</Label>
+                <label htmlFor="coordinator-email">Email</label>
                 <Input
+                  id="coordinator-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -145,8 +137,9 @@ export function InstitutionCoordinatorForm({
                 />
               </div>
               <div className="space-y-1">
-                <Label>Password</Label>
+                <label htmlFor="coordinator-password">Password</label>
                 <Input
+                  id="coordinator-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -157,15 +150,14 @@ export function InstitutionCoordinatorForm({
             </>
           )}
           <Button
-            type="submit"
-            disabled={
-              loading || (mode === "assign" && (!userId || availableUsers.length === 0))
-            }
+            type="primary"
+            htmlType="submit"
+            disabled={loading || (mode === "assign" && (!userId || availableUsers.length === 0))}
           >
             {loading ? "Saving…" : mode === "assign" ? "Assign" : "Create"}
           </Button>
         </form>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+    </>
   );
 }

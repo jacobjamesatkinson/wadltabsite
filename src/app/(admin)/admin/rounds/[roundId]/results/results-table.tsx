@@ -2,12 +2,9 @@
 
 import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Check, Clock, MapPin, Minus, Users } from "lucide-react";
+import { CheckOutlined, ClockCircleOutlined, MinusOutlined } from "@ant-design/icons";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
-import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
-import { DataTableFilterMenu } from "@/components/data-table/data-table-filter-menu";
-import { DataTableSortMenu } from "@/components/data-table/data-table-sort-menu";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { BallotReviewActions } from "@/app/(admin)/admin/results/ballot-review-actions";
@@ -46,17 +43,17 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
       {
         id: "status",
         accessorKey: "status",
-        header: ({ column }) => <DataTableColumnHeader column={column} label="Status" />,
+        header: "Status",
         cell: ({ row }) => {
           const s = row.original.status;
           return (
             <span className="inline-flex items-center gap-1.5 text-xs">
               {s === "confirmed" ? (
-                <Check className="size-4 text-emerald-600" />
+                <CheckOutlined className="text-emerald-600" />
               ) : s === "unconfirmed" ? (
-                <Clock className="size-4 text-amber-600" />
+                <ClockCircleOutlined className="text-amber-600" />
               ) : (
-                <Minus className="size-4 text-muted-foreground" />
+                <MinusOutlined className="text-muted-foreground" />
               )}
               <span className={cn(s === "none" && "text-muted-foreground")}>{STATUS_LABEL[s]}</span>
               {row.original.version ? (
@@ -79,27 +76,27 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
       {
         id: "venue",
         accessorKey: "venue",
-        header: ({ column }) => <DataTableColumnHeader column={column} label="Venue" />,
+        header: "Venue",
         cell: ({ row }) => (
           <div className="text-sm">
             {row.original.venue}
             <div className="text-xs text-muted-foreground">{row.original.timeslot}</div>
           </div>
         ),
-        meta: { label: "Venue", variant: "text", icon: MapPin },
+        meta: { label: "Venue", variant: "text" },
         enableColumnFilter: true,
       },
       {
         id: "room",
         accessorKey: "room",
-        header: ({ column }) => <DataTableColumnHeader column={column} label="Room" />,
+        header: "Room",
         meta: { label: "Room", variant: "text" },
         enableColumnFilter: true,
       },
       {
         id: "affirmative",
         accessorKey: "affirmative",
-        header: ({ column }) => <DataTableColumnHeader column={column} label="Aff" />,
+        header: "Aff",
         cell: ({ row }) => (
           <span
             className={cn(
@@ -112,13 +109,13 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
             {row.original.affirmative}
           </span>
         ),
-        meta: { label: "Aff", variant: "text", icon: Users },
+        meta: { label: "Aff", variant: "text" },
         enableColumnFilter: true,
       },
       {
         id: "negative",
         accessorKey: "negative",
-        header: ({ column }) => <DataTableColumnHeader column={column} label="Neg" />,
+        header: "Neg",
         cell: ({ row }) => (
           <span
             className={cn(
@@ -131,13 +128,13 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
             {row.original.negative}
           </span>
         ),
-        meta: { label: "Neg", variant: "text", icon: Users },
+        meta: { label: "Neg", variant: "text" },
         enableColumnFilter: true,
       },
       {
         id: "score",
         accessorKey: "score",
-        header: ({ column }) => <DataTableColumnHeader column={column} label="Result" />,
+        header: "Result",
         cell: ({ row }) => <span className="tabular-nums">{row.original.score}</span>,
         meta: { label: "Result", variant: "text" },
         enableColumnFilter: false,
@@ -145,14 +142,14 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
       {
         id: "adjudicators",
         accessorKey: "adjudicators",
-        header: ({ column }) => <DataTableColumnHeader column={column} label="Adjudicator" />,
+        header: "Adjudicator",
         meta: { label: "Adjudicator", variant: "text" },
         enableColumnFilter: true,
       },
       {
         id: "enteredBy",
         accessorKey: "enteredBy",
-        header: ({ column }) => <DataTableColumnHeader column={column} label="Entered by" />,
+        header: "Entered by",
         cell: ({ row }) =>
           row.original.enteredBy === "—" ? (
             <span className="text-xs text-muted-foreground">—</span>
@@ -198,10 +195,7 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
 
   return (
     <DataTable table={table} aria-label="Round results">
-      <DataTableAdvancedToolbar table={table}>
-        <DataTableFilterMenu table={table} />
-        <DataTableSortMenu table={table} />
-      </DataTableAdvancedToolbar>
+      <DataTableAdvancedToolbar table={table} />
     </DataTable>
   );
 }

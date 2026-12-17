@@ -1,8 +1,8 @@
 "use client";
 
+import { App, Button, Checkbox, Input, Modal, Select } from "antd";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import {
   addUserRole,
   assignCoordinatorInstitution,
@@ -13,16 +13,6 @@ import {
   updateUserProfile,
   updateUserStatus,
 } from "@/app/actions/accounts";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { VenueSelect, type VenueOpt } from "./venue-select";
 import { unwrap } from "@/lib/action";
 import type { AppRole } from "@/lib/permissions/types";
@@ -42,6 +32,7 @@ export function CreateAccountForm({
   institutions: InstitutionOpt[];
   venues: VenueOpt[];
 }) {
+  const { message } = App.useApp();
   const [venueId, setVenueId] = useState("");
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -53,33 +44,38 @@ export function CreateAccountForm({
   const [loading, setLoading] = useState(false);
 
   function toggleInstitution(id: string) {
-    setInstitutionIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    setInstitutionIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button />}>Create account</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Create account</DialogTitle>
-        </DialogHeader>
+    <>
+      <Button type="primary" onClick={() => setOpen(true)}>
+        Create account
+      </Button>
+      <Modal
+        open={open}
+        onCancel={() => setOpen(false)}
+        title="Create account"
+        footer={null}
+        destroyOnHidden
+      >
         <form
           className="space-y-3"
           onSubmit={async (e) => {
             e.preventDefault();
             setLoading(true);
             try {
-              unwrap(await createAccount({
-                name,
-                email,
-                password,
-                role,
-                institutionIds: role === "coordinator" ? institutionIds : [],
-                venueId: role === "head_adjudicator" ? venueId : null,
-              }));
-              toast.success("Account created");
+              unwrap(
+                await createAccount({
+                  name,
+                  email,
+                  password,
+                  role,
+                  institutionIds: role === "coordinator" ? institutionIds : [],
+                  venueId: role === "head_adjudicator" ? venueId : null,
+                })
+              );
+              message.success("Account created");
               setOpen(false);
               setName("");
               setEmail("");
@@ -87,19 +83,25 @@ export function CreateAccountForm({
               setInstitutionIds([]);
               router.refresh();
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Failed");
+              message.error(err instanceof Error ? err.message : "Failed");
             } finally {
               setLoading(false);
             }
           }}
         >
           <div className="space-y-1">
-            <Label>Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            <label htmlFor="account-name">Name</label>
+            <Input
+              id="account-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
           </div>
           <div className="space-y-1">
-            <Label>Email</Label>
+            <label htmlFor="account-email">Email</label>
             <Input
+              id="account-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -107,8 +109,9 @@ export function CreateAccountForm({
             />
           </div>
           <div className="space-y-1">
-            <Label>Password</Label>
+            <label htmlFor="account-password">Password</label>
             <Input
+              id="account-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -117,47 +120,53 @@ export function CreateAccountForm({
             />
           </div>
           <div className="space-y-1">
-            <Label>Role</Label>
-            <select
-              className="flex h-8 w-full rounded-lg border px-2 text-sm"
+            <label htmlFor="account-role">Role</label>
+            <Select
+              id="account-role"
+              className="w-full"
               value={role}
-              onChange={(e) => setRole(e.target.value as AppRole)}
-            >
-              <option value="coordinator">Coordinator</option>
-              <option value="adjudicator">Adjudicator</option>
-              <option value="head_adjudicator">Head adjudicator</option>
-              <option value="admin">Admin</option>
-            </select>
+              onChange={setRole}
+              options={[
+                { value: "coordinator", label: "Coordinator" },
+                { value: "adjudicator", label: "Adjudicator" },
+                { value: "head_adjudicator", label: "Head adjudicator" },
+                { value: "admin", label: "Admin" },
+              ]}
+            />
           </div>
           {role === "coordinator" ? (
             <div className="space-y-2">
-              <Label>Institutions</Label>
-              <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-2">
+              <p className="text-sm font-medium">Institutions</p>
+              <div className="flex max-h-40 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
                 {institutions.map((inst) => (
-                  <label key={inst.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={institutionIds.includes(inst.id)}
-                      onChange={() => toggleInstitution(inst.id)}
-                    />
+                  <Checkbox
+                    key={inst.id}
+                    checked={institutionIds.includes(inst.id)}
+                    onChange={() => toggleInstitution(inst.id)}
+                  >
                     {inst.name} ({inst.shortName})
-                  </label>
+                  </Checkbox>
                 ))}
               </div>
             </div>
           ) : null}
           {role === "head_adjudicator" ? (
             <div className="space-y-1">
-              <Label>Venue</Label>
-              <VenueSelect venues={venues} value={venueId} onChange={setVenueId} />
+              <label htmlFor="account-venue">Venue</label>
+              <VenueSelect
+                id="account-venue"
+                venues={venues}
+                value={venueId}
+                onChange={setVenueId}
+              />
             </div>
           ) : null}
-          <Button type="submit" disabled={loading}>
+          <Button type="primary" htmlType="submit" disabled={loading}>
             {loading ? "Creating…" : "Create"}
           </Button>
         </form>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+    </>
   );
 }
 
@@ -172,6 +181,7 @@ export function ManageAccountButton({
   institutions: InstitutionOpt[];
   venues: VenueOpt[];
 }) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(accountUser.name);
@@ -192,30 +202,37 @@ export function ManageAccountButton({
     [roles]
   );
 
-  const unassignedInstitutions = institutions.filter(
-    (i) => !assignedInstitutionIds.has(i.id)
-  );
+  const unassignedInstitutions = institutions.filter((i) => !assignedInstitutionIds.has(i.id));
+
+  // The stored choice may have been assigned since.
+  const selectedInstitutionId = unassignedInstitutions.some((i) => i.id === assignInstitutionId)
+    ? assignInstitutionId
+    : (unassignedInstitutions[0]?.id ?? "");
 
   const institutionName = (id: string | null) =>
     institutions.find((i) => i.id === id)?.shortName ?? id ?? "—";
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
+    <>
+      <Button
+        size="small"
+        onClick={() => {
+          setOpen(true);
+
           setName(accountUser.name);
           setEmail(accountUser.email);
           setPassword("");
-        }
-      }}
-    >
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>Manage</DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Manage {accountUser.name}</DialogTitle>
-        </DialogHeader>
+        }}
+      >
+        Manage
+      </Button>
+      <Modal
+        open={open}
+        onCancel={() => setOpen(false)}
+        title={`Manage ${accountUser.name}`}
+        footer={null}
+        destroyOnHidden
+      >
         <div className="space-y-5">
           <form
             className="space-y-3"
@@ -224,29 +241,35 @@ export function ManageAccountButton({
               setLoading(true);
               try {
                 unwrap(await updateUserProfile(accountUser.id, { name, email }));
-                toast.success("Profile updated");
+                message.success("Profile updated");
                 router.refresh();
               } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Failed");
+                message.error(err instanceof Error ? err.message : "Failed");
               } finally {
                 setLoading(false);
               }
             }}
           >
             <div className="space-y-1">
-              <Label>Name</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} required />
+              <label htmlFor="account-name-2">Name</label>
+              <Input
+                id="account-name-2"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
             </div>
             <div className="space-y-1">
-              <Label>Email</Label>
+              <label htmlFor="account-email-2">Email</label>
               <Input
+                id="account-email-2"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
             </div>
-            <Button type="submit" size="sm" disabled={loading}>
+            <Button type="primary" htmlType="submit" size="small" disabled={loading}>
               Save profile
             </Button>
           </form>
@@ -258,19 +281,20 @@ export function ManageAccountButton({
               setLoading(true);
               try {
                 unwrap(await setUserPassword(accountUser.id, password));
-                toast.success("Password updated");
+                message.success("Password updated");
                 setPassword("");
                 router.refresh();
               } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Failed");
+                message.error(err instanceof Error ? err.message : "Failed");
               } finally {
                 setLoading(false);
               }
             }}
           >
             <div className="space-y-1">
-              <Label>Set password</Label>
+              <label htmlFor="account-set-password">Set password</label>
               <Input
+                id="account-set-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -278,41 +302,40 @@ export function ManageAccountButton({
                 required
               />
             </div>
-            <Button type="submit" size="sm" variant="outline" disabled={loading}>
+            <Button htmlType="submit" size="small" disabled={loading}>
               Update password
             </Button>
           </form>
 
           <div className="space-y-2 border-t pt-4">
-            <Label>Status</Label>
+            <p className="text-sm font-medium">Status</p>
             <div className="flex gap-2">
               <Button
-                type="button"
-                size="sm"
-                variant={accountUser.status === "active" ? "default" : "outline"}
+                size="small"
+                type={accountUser.status === "active" ? "primary" : "default"}
                 onClick={async () => {
                   try {
                     unwrap(await updateUserStatus(accountUser.id, "active"));
-                    toast.success("Account enabled");
+                    message.success("Account enabled");
                     router.refresh();
                   } catch (err) {
-                    toast.error(err instanceof Error ? err.message : "Failed");
+                    message.error(err instanceof Error ? err.message : "Failed");
                   }
                 }}
               >
                 Active
               </Button>
               <Button
-                type="button"
-                size="sm"
-                variant={accountUser.status === "disabled" ? "destructive" : "outline"}
+                size="small"
+                type={accountUser.status === "disabled" ? "primary" : "default"}
+                danger={accountUser.status === "disabled"}
                 onClick={async () => {
                   try {
                     unwrap(await updateUserStatus(accountUser.id, "disabled"));
-                    toast.success("Account disabled");
+                    message.success("Account disabled");
                     router.refresh();
                   } catch (err) {
-                    toast.error(err instanceof Error ? err.message : "Failed");
+                    message.error(err instanceof Error ? err.message : "Failed");
                   }
                 }}
               >
@@ -322,7 +345,7 @@ export function ManageAccountButton({
           </div>
 
           <div className="space-y-2 border-t pt-4">
-            <Label>Roles</Label>
+            <p className="text-sm font-medium">Roles</p>
             <ul className="space-y-1 text-sm">
               {roles.length === 0 ? (
                 <li className="text-muted-foreground">No roles</li>
@@ -331,29 +354,25 @@ export function ManageAccountButton({
                   <li key={r.id} className="flex items-center justify-between gap-2">
                     <span>
                       {r.role}
-                      {r.role === "coordinator"
-                        ? ` · ${institutionName(r.institutionId)}`
-                        : ""}
+                      {r.role === "coordinator" ? ` · ${institutionName(r.institutionId)}` : ""}
                       {r.role === "head_adjudicator"
                         ? ` · ${
                             r.venueId
-                              ? venues.find((v) => v.id === r.venueId)?.name ??
-                                "Deleted venue"
+                              ? (venues.find((v) => v.id === r.venueId)?.name ?? "Deleted venue")
                               : "All venues"
                           }`
                         : ""}
                     </span>
                     <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
+                      size="small"
+                      type="text"
                       onClick={async () => {
                         try {
                           unwrap(await removeUserRole(r.id));
-                          toast.success("Role removed");
+                          message.success("Role removed");
                           router.refresh();
                         } catch (err) {
-                          toast.error(err instanceof Error ? err.message : "Failed");
+                          message.error(err instanceof Error ? err.message : "Failed");
                         }
                       }}
                     >
@@ -364,50 +383,47 @@ export function ManageAccountButton({
               )}
             </ul>
             <div className="flex gap-2">
-              <select
-                className="flex h-8 flex-1 rounded-lg border px-2 text-sm"
+              <Select
+                aria-label="Role to add"
+                className="min-w-0 flex-1"
                 value={addRole}
-                onChange={(e) => setAddRole(e.target.value as AppRole)}
-              >
-                <option value="adjudicator">Adjudicator</option>
-                <option value="head_adjudicator">Head adjudicator</option>
-                <option value="admin">Admin</option>
-                <option value="coordinator">Coordinator</option>
-              </select>
+                onChange={setAddRole}
+                options={[
+                  { value: "adjudicator", label: "Adjudicator" },
+                  { value: "head_adjudicator", label: "Head adjudicator" },
+                  { value: "admin", label: "Admin" },
+                  { value: "coordinator", label: "Coordinator" },
+                ]}
+              />
               {addRole === "head_adjudicator" ? (
-                <VenueSelect
-                  venues={venues}
-                  value={addVenueId}
-                  onChange={setAddVenueId}
-                />
+                <VenueSelect venues={venues} value={addVenueId} onChange={setAddVenueId} />
               ) : null}
               <Button
-                type="button"
-                size="sm"
-                variant="outline"
+                size="small"
                 onClick={async () => {
                   try {
                     if (addRole === "coordinator") {
-                      if (!assignInstitutionId) {
-                        toast.error("Pick an institution");
+                      if (!selectedInstitutionId) {
+                        message.error("Pick an institution");
                         return;
                       }
-                      unwrap(await assignCoordinatorInstitution(
-                        accountUser.id,
-                        assignInstitutionId
-                      ));
+                      unwrap(
+                        await assignCoordinatorInstitution(accountUser.id, selectedInstitutionId)
+                      );
                     } else {
-                      unwrap(await addUserRole(
-                        accountUser.id,
-                        addRole,
-                        undefined,
-                        addRole === "head_adjudicator" ? addVenueId : undefined
-                      ));
+                      unwrap(
+                        await addUserRole(
+                          accountUser.id,
+                          addRole,
+                          undefined,
+                          addRole === "head_adjudicator" ? addVenueId : undefined
+                        )
+                      );
                     }
-                    toast.success("Role added");
+                    message.success("Role added");
                     router.refresh();
                   } catch (err) {
-                    toast.error(err instanceof Error ? err.message : "Failed");
+                    message.error(err instanceof Error ? err.message : "Failed");
                   }
                 }}
               >
@@ -417,22 +433,21 @@ export function ManageAccountButton({
           </div>
 
           <div className="space-y-2 border-t pt-4">
-            <Label>Coordinator institutions</Label>
+            <p className="text-sm font-medium">Coordinator institutions</p>
             <ul className="space-y-1 text-sm">
               {[...assignedInstitutionIds].map((id) => (
                 <li key={id} className="flex items-center justify-between gap-2">
                   <span>{institutionName(id)}</span>
                   <Button
-                    type="button"
-                    size="xs"
-                    variant="ghost"
+                    size="small"
+                    type="text"
                     onClick={async () => {
                       try {
                         unwrap(await removeCoordinatorInstitution(accountUser.id, id));
-                        toast.success("Institution unassigned");
+                        message.success("Institution unassigned");
                         router.refresh();
                       } catch (err) {
-                        toast.error(err instanceof Error ? err.message : "Failed");
+                        message.error(err instanceof Error ? err.message : "Failed");
                       }
                     }}
                   >
@@ -446,31 +461,25 @@ export function ManageAccountButton({
             </ul>
             {unassignedInstitutions.length > 0 ? (
               <div className="flex gap-2">
-                <select
-                  className="flex h-8 flex-1 rounded-lg border px-2 text-sm"
-                  value={assignInstitutionId}
-                  onChange={(e) => setAssignInstitutionId(e.target.value)}
-                >
-                  {unassignedInstitutions.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  aria-label="Institution to assign"
+                  className="min-w-0 flex-1"
+                  value={selectedInstitutionId}
+                  onChange={setAssignInstitutionId}
+                  showSearch={{ optionFilterProp: "label" }}
+                  options={unassignedInstitutions.map((i) => ({ value: i.id, label: i.name }))}
+                />
                 <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
+                  size="small"
                   onClick={async () => {
                     try {
-                      unwrap(await assignCoordinatorInstitution(
-                        accountUser.id,
-                        assignInstitutionId
-                      ));
-                      toast.success("Institution assigned");
+                      unwrap(
+                        await assignCoordinatorInstitution(accountUser.id, selectedInstitutionId)
+                      );
+                      message.success("Institution assigned");
                       router.refresh();
                     } catch (err) {
-                      toast.error(err instanceof Error ? err.message : "Failed");
+                      message.error(err instanceof Error ? err.message : "Failed");
                     }
                   }}
                 >
@@ -480,7 +489,7 @@ export function ManageAccountButton({
             ) : null}
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+    </>
   );
 }

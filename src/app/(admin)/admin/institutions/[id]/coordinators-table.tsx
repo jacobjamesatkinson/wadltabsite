@@ -1,7 +1,7 @@
 "use client";
 
+import { Tag } from "antd";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
-import { Badge } from "@/components/ui/badge";
 
 export type CoordinatorRow = {
   id: string;
@@ -25,9 +25,7 @@ export function CoordinatorsTable({ rows }: { rows: CoordinatorRow[] }) {
           label: "Status",
           variant: "select",
           cell: (row) => (
-            <Badge variant={row.status === "active" ? "default" : "secondary"}>
-              {row.status}
-            </Badge>
+            <Tag color={row.status === "active" ? "success" : "default"}>{row.status}</Tag>
           ),
         },
         {

@@ -1,9 +1,9 @@
+import { LinkButton } from "@/components/link-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BallotForm } from "@/components/ballots/ballot-form";
 import { BallotHistory } from "@/components/ballots/ballot-history";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { requireAuth } from "@/lib/auth/session";
 import { loadBallotDebate } from "@/lib/ballots/load";
 import { canReviewBallots } from "@/lib/permissions";
@@ -27,11 +27,7 @@ export default async function AdminBallotPage({
       <PageHeader
         title={`${debate.affirmative?.name ?? "—"} v ${debate.negative?.name ?? "—"}`}
         description={`${debate.venue} · ${debate.timeslot} · Room ${debate.room}${debate.adjudicators.length ? ` · ${debate.adjudicators.map((a) => a.name).join(", ")}` : ""}`}
-        actions={
-          <Button variant="outline" render={<Link href={returnTo} />}>
-            Back to results
-          </Button>
-        }
+        actions={<LinkButton href={returnTo}>Back to results</LinkButton>}
       />
 
       {!debate.affirmative || !debate.negative ? (
@@ -46,8 +42,8 @@ export default async function AdminBallotPage({
         <>
           {debate.current?.status === "accepted" ? (
             <p className="border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              A confirmed ballot already exists (v{debate.current.version}). Saving a new ballot creates a new
-              version; confirming it replaces the current result.
+              A confirmed ballot already exists (v{debate.current.version}). Saving a new ballot
+              creates a new version; confirming it replaces the current result.
             </p>
           ) : null}
           <BallotForm

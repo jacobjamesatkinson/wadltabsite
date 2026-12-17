@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { App, Button } from "antd";
+import { LinkButton } from "@/components/link-button";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
-import { toast } from "sonner";
 import { confirmBallot, discardBallot } from "@/app/actions/ballots";
-import { Button } from "@/components/ui/button";
 import { unwrap } from "@/lib/action";
 
 /**
@@ -25,6 +24,7 @@ export function BallotReviewActions({
   status: "none" | "unconfirmed" | "confirmed";
   editHref?: string;
 }) {
+  const { message, modal } = App.useApp();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const href = editHref ?? `/admin/rounds/${roundId}/results/${debateId}/ballot`;
@@ -33,40 +33,53 @@ export function BallotReviewActions({
     startTransition(async () => {
       try {
         const res = unwrap(await fn()) as { laterDrawWarning?: string | null } | void;
-        toast.success(label);
-        if (res && "laterDrawWarning" in res && res.laterDrawWarning) toast.message(res.laterDrawWarning);
+        message.success(label);
+        if (res && "laterDrawWarning" in res && res.laterDrawWarning)
+          message.info(res.laterDrawWarning);
         router.refresh();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed");
+        message.error(err instanceof Error ? err.message : "Failed");
       }
     });
 
   if (status === "none" || !ballotId) {
     return (
-      <Button size="sm" render={<Link href={href} />}>
+      <LinkButton type="primary" size="small" href={href}>
         Enter ballot
-      </Button>
+      </LinkButton>
     );
   }
 
   return (
     <div className="flex justify-end gap-1.5">
-      <Button size="sm" variant="outline" render={<Link href={href} />}>
+      <LinkButton size="small" href={href}>
         {status === "confirmed" ? "Re-enter" : "Edit"}
-      </Button>
+      </LinkButton>
       {status === "unconfirmed" ? (
-        <Button size="sm" disabled={pending} onClick={() => run("Ballot confirmed", () => confirmBallot(ballotId))}>
+        <Button
+          type="primary"
+          size="small"
+          disabled={pending}
+          onClick={() => run("Ballot confirmed", () => confirmBallot(ballotId))}
+        >
           Confirm
         </Button>
       ) : null}
       <Button
-        size="sm"
-        variant="ghost"
+        size="small"
+        type="text"
         disabled={pending}
-        onClick={() => {
-          if (!window.confirm(status === "confirmed" ? "Discard the confirmed result for this debate?" : "Discard this ballot?")) return;
-          run("Ballot discarded", () => discardBallot(ballotId));
-        }}
+        onClick={() =>
+          modal.confirm({
+            title:
+              status === "confirmed"
+                ? "Discard the confirmed result for this debate?"
+                : "Discard this ballot?",
+            okText: "Discard",
+            okButtonProps: { danger: true },
+            onOk: () => run("Ballot discarded", () => discardBallot(ballotId)),
+          })
+        }
       >
         Discard
       </Button>

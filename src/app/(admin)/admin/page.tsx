@@ -1,16 +1,9 @@
+import { StaticTable } from "@/components/static-table";
 import { db } from "@/db";
 import { PageHeader } from "@/components/page-header";
 import { LinkButton } from "@/components/link-button";
 import { SectionCards } from "@/components/section-cards";
 import { ensureSiteCompetition, getSiteRounds } from "@/lib/competition";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 export default async function AdminOverviewPage() {
   const [competition, rounds, teamCount, institutionCount] = await Promise.all([
@@ -30,11 +23,13 @@ export default async function AdminOverviewPage() {
         description={`${competition.name} · ${competition.season}`}
         actions={
           firstRound ? (
-            <LinkButton href={`/admin/rounds/${firstRound.id}/availability`}>
+            <LinkButton type="primary" href={`/admin/rounds/${firstRound.id}/availability`}>
               Open rounds
             </LinkButton>
           ) : (
-            <LinkButton href="/admin/settings">General settings</LinkButton>
+            <LinkButton type="primary" href="/admin/settings">
+              General settings
+            </LinkButton>
           )
         }
       />
@@ -65,42 +60,21 @@ export default async function AdminOverviewPage() {
       />
       <div className="space-y-3">
         <h2 className="text-sm font-semibold">Rounds</h2>
-        <div className="border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Round</TableHead>
-                <TableHead>Draw status</TableHead>
-                <TableHead className="text-right">Open</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rounds.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={3} className="text-muted-foreground">
-                    No rounds yet — add them under the Rounds menu
-                  </TableCell>
-                </TableRow>
-              ) : (
-                rounds.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell>{r.name}</TableCell>
-                    <TableCell>{r.drawStatus}</TableCell>
-                    <TableCell className="text-right">
-                      <LinkButton
-                        href={`/admin/rounds/${r.id}/availability`}
-                        size="sm"
-                        variant="outline"
-                      >
-                        Availability
-                      </LinkButton>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
+        <StaticTable
+          ariaLabel="Rounds"
+          emptyText="No rounds yet — add them under the Rounds menu"
+          columns={[{ title: "Round" }, { title: "Draw status" }, { title: "Open", align: "end" }]}
+          rows={rounds.map((r) => ({
+            key: r.id,
+            cells: [
+              r.name,
+              r.drawStatus,
+              <LinkButton key="open" href={`/admin/rounds/${r.id}/availability`} size="small">
+                Availability
+              </LinkButton>,
+            ],
+          }))}
+        />
       </div>
     </div>
   );

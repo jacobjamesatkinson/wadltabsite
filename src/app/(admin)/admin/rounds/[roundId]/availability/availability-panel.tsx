@@ -1,20 +1,18 @@
 "use client";
 
+import { App, Card, Progress, Switch } from "antd";
+import { LinkButton } from "@/components/link-button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
 import {
   setAdjudicatorRoundAvailability,
   setRoomAvailability,
   setTeamAvailability,
   type AvailabilityItem,
 } from "@/app/actions/availability";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { unwrap } from "@/lib/action";
 import { cn } from "@/lib/utils";
-import Link from "next/link";
-import { ChevronRight, Pencil } from "lucide-react";
+import { EditOutlined } from "@ant-design/icons";
 
 function AvailabilityCard({
   title,
@@ -29,71 +27,54 @@ function AvailabilityCard({
   editLabel: string;
   onToggle: (id: string, available: boolean) => Promise<void>;
 }) {
+  const { message } = App.useApp();
   const [pending, startTransition] = useTransition();
   const availableCount = items.filter((i) => i.available).length;
   const total = items.length;
   const pct = total === 0 ? 0 : Math.round((availableCount / total) * 100);
 
   return (
-    <div className="flex flex-col border bg-card">
-      <div className="space-y-4 p-5">
-        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-        <div className="space-y-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm text-muted-foreground">Available</span>
-            <span className="text-sm font-semibold tabular-nums">
-              {availableCount}/{total}
-            </span>
-          </div>
-          <Progress value={pct} className="h-2" />
-        </div>
-        <ul className="max-h-64 space-y-1 overflow-y-auto">
-          {items.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
+    <Card
+      title={title}
+      actions={[
+        <LinkButton key="edit" type="link" href={editHref} icon={<EditOutlined />}>
+          {editLabel}
+        </LinkButton>,
+      ]}
+    >
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="text-muted-foreground">Available</span>
+        <span className="font-semibold tabular-nums">
+          {availableCount}/{total}
+        </span>
+      </div>
+      <Progress percent={pct} showInfo={false} aria-label={`${title} available`} />
+      <ul className="mt-3 max-h-64 divide-y overflow-y-auto">
+        {items.map((item) => (
+          <li key={item.id}>
+            <label className="flex cursor-pointer items-center justify-between gap-3 py-2 pe-2 text-sm">
+              <span className={cn("truncate", !item.available && "text-muted-foreground")}>
+                {item.name}
+              </span>
+              <Switch
+                size="small"
+                checked={item.available}
                 disabled={pending}
-                onClick={() =>
+                onChange={(available) =>
                   startTransition(async () => {
                     try {
-                      await onToggle(item.id, !item.available);
+                      await onToggle(item.id, available);
                     } catch (err) {
-                      toast.error(
-                        err instanceof Error ? err.message : "Update failed"
-                      );
+                      message.error(err instanceof Error ? err.message : "Update failed");
                     }
                   })
                 }
-                className={cn(
-                  "flex w-full items-center justify-between border px-3 py-2 text-left text-sm transition-colors",
-                  item.available
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-950 hover:bg-emerald-100"
-                    : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
-                )}
-              >
-                <span className="truncate">{item.name}</span>
-                <span className="text-xs font-medium uppercase tracking-wide">
-                  {item.available ? "On" : "Off"}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="mt-auto border-t">
-        <Button
-          variant="ghost"
-          className="h-11 w-full justify-between px-5 text-primary"
-          render={<Link href={editHref} />}
-        >
-          <span className="inline-flex items-center gap-2">
-            <Pencil className="size-4" />
-            {editLabel}
-          </span>
-          <ChevronRight className="size-4" />
-        </Button>
-      </div>
-    </div>
+              />
+            </label>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -122,12 +103,7 @@ export function AvailabilityPanel({
   }
 
   return (
-    <div
-      className={cn(
-        "grid gap-4 md:grid-cols-3",
-        busy && "pointer-events-none opacity-70"
-      )}
-    >
+    <div className={cn("grid gap-4 md:grid-cols-3", busy && "pointer-events-none opacity-70")}>
       <AvailabilityCard
         title="Teams"
         items={teams}
@@ -143,9 +119,7 @@ export function AvailabilityPanel({
         editHref={`/admin/adjudicators`}
         editLabel="Edit adjudicator availability"
         onToggle={(id, available) =>
-          refreshAfter(() =>
-            setAdjudicatorRoundAvailability(roundId, id, available)
-          )
+          refreshAfter(() => setAdjudicatorRoundAvailability(roundId, id, available))
         }
       />
       <AvailabilityCard

@@ -1,3 +1,4 @@
+import { EmptyNote } from "@/components/empty-note";
 import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { institutions } from "@/db/schema";
@@ -25,14 +26,9 @@ export default async function CoordinatorDrawPage({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Institution draw"
-        description="Published debates for your institutions"
-      />
+      <PageHeader title="Institution draw" description="Published debates for your institutions" />
       {lockedInstitutions.length === 0 ? (
-        <div className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
-          No institutions are linked to your account
-        </div>
+        <EmptyNote>No institutions are linked to your account</EmptyNote>
       ) : (
         <PublicDrawListings
           rows={rows}

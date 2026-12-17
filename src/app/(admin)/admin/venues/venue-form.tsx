@@ -1,20 +1,10 @@
 "use client";
 
+import { App, Button, Input, Modal, Select } from "antd";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { createVenue, updateVenue } from "@/app/actions/venues";
 import { ROSTER_DAYS } from "@/db/schema";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { unwrap } from "@/lib/action";
 
 export function VenueForm({
@@ -28,6 +18,7 @@ export function VenueForm({
     rosterDay: string | null;
   };
 } = {}) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(venue?.name ?? "");
@@ -36,48 +27,52 @@ export function VenueForm({
   const editing = Boolean(venue);
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next && venue) {
-          setName(venue.name);
-          setAddress(venue.address ?? "");
-          setRosterDay(venue.rosterDay ?? "");
-        }
-      }}
-    >
-      <DialogTrigger
-        render={
-          <Button size={editing ? "sm" : "default"} variant={editing ? "outline" : "default"} />
-        }
+    <>
+      <Button
+        size={editing ? "small" : "middle"}
+        type={editing ? "default" : "primary"}
+        onClick={() => {
+          setOpen(true);
+          if (venue) {
+            setName(venue.name);
+            setAddress(venue.address ?? "");
+            setRosterDay(venue.rosterDay ?? "");
+          }
+        }}
       >
         {editing ? "Edit" : "Add venue"}
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{editing ? "Edit venue" : "Add venue"}</DialogTitle>
-        </DialogHeader>
+      </Button>
+      <Modal
+        open={open}
+        onCancel={() => setOpen(false)}
+        title={editing ? "Edit venue" : "Add venue"}
+        footer={null}
+        destroyOnHidden
+      >
         <form
           className="space-y-3"
           onSubmit={async (e) => {
             e.preventDefault();
             try {
               if (venue) {
-                unwrap(await updateVenue(venue.id, {
-                  name,
-                  address,
-                  status: venue.status,
-                  rosterDay: rosterDay || null,
-                }));
-                toast.success("Venue updated");
+                unwrap(
+                  await updateVenue(venue.id, {
+                    name,
+                    address,
+                    status: venue.status,
+                    rosterDay: rosterDay || null,
+                  })
+                );
+                message.success("Venue updated");
               } else {
-                unwrap(await createVenue({
-                  name,
-                  address,
-                  rosterDay: rosterDay || null,
-                }));
-                toast.success("Venue created");
+                unwrap(
+                  await createVenue({
+                    name,
+                    address,
+                    rosterDay: rosterDay || null,
+                  })
+                );
+                message.success("Venue created");
                 setName("");
                 setAddress("");
                 setRosterDay("");
@@ -85,40 +80,49 @@ export function VenueForm({
               setOpen(false);
               router.refresh();
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Failed");
+              message.error(err instanceof Error ? err.message : "Failed");
             }
           }}
         >
           <div className="space-y-1">
-            <Label>Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} required />
+            <label htmlFor="venue-name">Name</label>
+            <Input
+              id="venue-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
           </div>
           <div className="space-y-1">
-            <Label>Address</Label>
-            <Input value={address} onChange={(e) => setAddress(e.target.value)} />
+            <label htmlFor="venue-address">Address</label>
+            <Input
+              id="venue-address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
           </div>
           <div className="space-y-1">
-            <Label>Roster day</Label>
-            <select
-              className="flex h-9 w-full rounded-lg border px-2 text-sm"
+            <label htmlFor="venue-roster-day">Roster day</label>
+            <Select
+              id="venue-roster-day"
+              className="w-full"
               value={rosterDay}
-              onChange={(e) => setRosterDay(e.target.value)}
-            >
-              <option value="">Unassigned</option>
-              {ROSTER_DAYS.map((day) => (
-                <option key={day} value={day}>
-                  {day}
-                </option>
-              ))}
-            </select>
+              onChange={setRosterDay}
+              options={[
+                { value: "", label: "Unassigned" },
+                ...ROSTER_DAYS.map((day) => ({ value: day, label: day })),
+              ]}
+            />
             <p className="text-xs text-muted-foreground">
-              Two-week roster relative to each round&apos;s Monday start — e.g.
-              Tuesday A is the day after that Monday; Tuesday B is a week later.
+              Two-week roster relative to each round&apos;s Monday start — e.g. Tuesday A is the day
+              after that Monday; Tuesday B is a week later.
             </p>
           </div>
-          <Button type="submit">{editing ? "Save" : "Create"}</Button>
+          <Button type="primary" htmlType="submit">
+            {editing ? "Save" : "Create"}
+          </Button>
         </form>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+    </>
   );
 }

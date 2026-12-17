@@ -2,9 +2,8 @@
 
 import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { MapPin } from "lucide-react";
+import { EnvironmentOutlined } from "@ant-design/icons";
 import { DataTable } from "@/components/data-table/data-table";
-import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
@@ -12,9 +11,7 @@ import type { PublicDrawRow } from "./types";
 
 function uniqueOptions(values: string[]) {
   return [...new Set(values.filter(Boolean))]
-    .sort((a, b) =>
-      a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
-    )
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
     .map((value) => ({ label: value, value }));
 }
 
@@ -27,10 +24,7 @@ export function PublicDrawDivisionTable({
   ariaLabel: string;
   idPrefix: string;
 }) {
-  const venueOptions = React.useMemo(
-    () => uniqueOptions(rows.map((r) => r.venue)),
-    [rows]
-  );
+  const venueOptions = React.useMemo(() => uniqueOptions(rows.map((r) => r.venue)), [rows]);
   const dateOptions = React.useMemo(
     () =>
       [...new Map(rows.map((r) => [r.date, r.dateSort])).entries()]
@@ -38,22 +32,17 @@ export function PublicDrawDivisionTable({
         .map(([date]) => ({ label: date, value: date })),
     [rows]
   );
-  const timeslotOptions = React.useMemo(
-    () => uniqueOptions(rows.map((r) => r.timeslot)),
-    [rows]
-  );
+  const timeslotOptions = React.useMemo(() => uniqueOptions(rows.map((r) => r.timeslot)), [rows]);
 
   const columns = React.useMemo<ColumnDef<DataTableFeatures, PublicDrawRow>[]>(
     () => [
       {
         id: `${idPrefix}-venue`,
         accessorKey: "venue",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Venue" />
-        ),
+        header: "Venue",
         cell: ({ row }) => (
           <span className="inline-flex items-center gap-1.5">
-            <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
+            <EnvironmentOutlined className="text-muted-foreground" />
             {row.original.venue}
           </span>
         ),
@@ -61,20 +50,14 @@ export function PublicDrawDivisionTable({
           label: "Venue",
           variant: "multiSelect",
           options: venueOptions,
-          icon: MapPin,
         },
         enableColumnFilter: true,
       },
       {
         id: `${idPrefix}-date`,
         accessorKey: "date",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Date" />
-        ),
-        sortFn: (
-          a: { original: PublicDrawRow },
-          b: { original: PublicDrawRow }
-        ) =>
+        header: "Date",
+        sortFn: (a: { original: PublicDrawRow }, b: { original: PublicDrawRow }) =>
           (a.original.dateSort || "9999-99-99").localeCompare(
             b.original.dateSort || "9999-99-99"
           ) || a.original.date.localeCompare(b.original.date),
@@ -88,13 +71,8 @@ export function PublicDrawDivisionTable({
       {
         id: `${idPrefix}-timeslot`,
         accessorKey: "timeslot",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Timeslot" />
-        ),
-        sortFn: (
-          a: { original: PublicDrawRow },
-          b: { original: PublicDrawRow }
-        ) =>
+        header: "Timeslot",
+        sortFn: (a: { original: PublicDrawRow }, b: { original: PublicDrawRow }) =>
           a.original.timeslotSort - b.original.timeslotSort ||
           a.original.timeslot.localeCompare(b.original.timeslot),
         meta: {
@@ -107,18 +85,14 @@ export function PublicDrawDivisionTable({
       {
         id: `${idPrefix}-room`,
         accessorKey: "room",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Room" />
-        ),
+        header: "Room",
         meta: { label: "Room", variant: "text" },
         enableColumnFilter: false,
       },
       {
         id: `${idPrefix}-affirmative`,
         accessorKey: "affirmative",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Affirmative" />
-        ),
+        header: "Affirmative",
         filterFn: (row, _columnId, filterValue) => {
           const q = String(filterValue ?? "")
             .trim()
@@ -139,21 +113,15 @@ export function PublicDrawDivisionTable({
       {
         id: `${idPrefix}-negative`,
         accessorKey: "negative",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Negative" />
-        ),
+        header: "Negative",
         meta: { label: "Negative", variant: "text" },
         enableColumnFilter: false,
       },
       {
         id: `${idPrefix}-comments`,
         accessorKey: "comments",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} label="Comments" />
-        ),
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">{row.original.comments}</span>
-        ),
+        header: "Comments",
+        cell: ({ row }) => <span className="text-muted-foreground">{row.original.comments}</span>,
         meta: { label: "Comments", variant: "text" },
         enableColumnFilter: false,
       },
@@ -180,12 +148,7 @@ export function PublicDrawDivisionTable({
   });
 
   return (
-    <DataTable
-      table={table}
-      aria-label={ariaLabel}
-      pagination={false}
-      className="text-[15px] [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3"
-    >
+    <DataTable table={table} aria-label={ariaLabel} pagination={false}>
       <DataTableToolbar table={table} />
     </DataTable>
   );

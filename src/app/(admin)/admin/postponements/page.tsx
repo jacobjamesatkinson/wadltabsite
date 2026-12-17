@@ -1,23 +1,10 @@
+import { Tag } from "antd";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import {
-  debates,
-  institutions,
-  postponementRequests,
-  rounds,
-  user,
-} from "@/db/schema";
+import { debates, institutions, postponementRequests, rounds, user } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { StaticTable } from "@/components/static-table";
 import { requirePerm } from "@/lib/auth/session";
 import { PostponementDecision } from "./postponement-decision";
 
@@ -49,66 +36,49 @@ export default async function AdminPostponementsPage() {
         title="Postponements"
         description={`${pending.length} awaiting a decision. Approving a request does not change the draw; edit the matchup yourself.`}
       />
-      <div className="rounded-lg border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Debate</TableHead>
-              <TableHead>Requested by</TableHead>
-              <TableHead>Reason</TableHead>
-              <TableHead>Decision</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {ordered.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} className="text-muted-foreground">
-                  No postponement requests
-                </TableCell>
-              </TableRow>
+      <StaticTable
+        ariaLabel="Postponement requests"
+        emptyText="No postponement requests"
+        columns={["Debate", "Requested by", "Reason", "Decision"].map((title) => ({
+          title,
+          className: "align-top",
+        }))}
+        rows={ordered.map((r) => ({
+          key: r.request.id,
+          cells: [
+            <div key="debate">
+              <p>
+                {r.affirmative ?? "—"} v {r.negative ?? "—"}
+              </p>
+              <Link
+                href={`/admin/rounds/${r.roundId}/matchups`}
+                className="text-xs underline underline-offset-2"
+              >
+                {r.roundName} matchups
+              </Link>
+            </div>,
+            <div key="by">
+              <p>{r.requestedBy}</p>
+              <p className="text-xs text-muted-foreground">
+                {r.institution} · {r.request.createdAt.toLocaleDateString("en-AU")}
+              </p>
+            </div>,
+            <p key="reason" className="max-w-md min-w-48">
+              {r.request.reason}
+            </p>,
+            r.request.status === "pending" ? (
+              <PostponementDecision key="decision" id={r.request.id} />
             ) : (
-              ordered.map((r) => (
-                <TableRow key={r.request.id}>
-                  <TableCell className="align-top">
-                    <p>
-                      {r.affirmative ?? "—"} v {r.negative ?? "—"}
-                    </p>
-                    <Link
-                      href={`/admin/rounds/${r.roundId}/matchups`}
-                      className="text-xs underline underline-offset-2"
-                    >
-                      {r.roundName} matchups
-                    </Link>
-                  </TableCell>
-                  <TableCell className="align-top">
-                    <p>{r.requestedBy}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {r.institution} · {r.request.createdAt.toLocaleDateString("en-AU")}
-                    </p>
-                  </TableCell>
-                  <TableCell className="max-w-md align-top whitespace-normal">
-                    {r.request.reason}
-                  </TableCell>
-                  <TableCell className="align-top whitespace-normal">
-                    {r.request.status === "pending" ? (
-                      <PostponementDecision id={r.request.id} />
-                    ) : (
-                      <>
-                        <Badge variant="secondary">{r.request.status}</Badge>
-                        {r.request.decisionNotes ? (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {r.request.decisionNotes}
-                          </p>
-                        ) : null}
-                      </>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+              <div key="decision">
+                <Tag>{r.request.status}</Tag>
+                {r.request.decisionNotes ? (
+                  <p className="mt-1 text-xs text-muted-foreground">{r.request.decisionNotes}</p>
+                ) : null}
+              </div>
+            ),
+          ],
+        }))}
+      />
     </div>
   );
 }

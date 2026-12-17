@@ -2,20 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import {
-  competitionTimeslots,
-  institutionMemberships,
-  teams,
-  user,
-  userRoles,
-} from "@/db/schema";
+import { competitionTimeslots, institutionMemberships, teams, user, userRoles } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
 import { LinkButton } from "@/components/link-button";
 import { ensureSiteCompetition } from "@/lib/competition";
-import {
-  compareTeamNames,
-  formatTeamDisplayName,
-} from "@/lib/teams/display-name";
+import { compareTeamNames, formatTeamDisplayName } from "@/lib/teams/display-name";
 import { TeamForm } from "../../teams/team-form";
 import { InstitutionForm } from "../institution-form";
 import { CoordinatorsTable } from "./coordinators-table";
@@ -35,31 +26,27 @@ export default async function InstitutionDetailPage({
 
   const competition = await ensureSiteCompetition();
 
-  const [teamRows, memberships, roles, users, divisions, venues, timeslots] =
-    await Promise.all([
-      db.select().from(teams).where(eq(teams.institutionId, id)),
-      db
-        .select()
-        .from(institutionMemberships)
-        .where(eq(institutionMemberships.institutionId, id)),
-      db.select().from(userRoles).where(eq(userRoles.institutionId, id)),
-      db
-        .select({
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          status: user.status,
-        })
-        .from(user),
-      db.query.divisions.findMany({
-        where: (t, { eq: e }) => e(t.competitionId, competition.id),
-      }),
-      db.query.venues.findMany(),
-      db
-        .select()
-        .from(competitionTimeslots)
-        .where(eq(competitionTimeslots.competitionId, competition.id)),
-    ]);
+  const [teamRows, memberships, roles, users, divisions, venues, timeslots] = await Promise.all([
+    db.select().from(teams).where(eq(teams.institutionId, id)),
+    db.select().from(institutionMemberships).where(eq(institutionMemberships.institutionId, id)),
+    db.select().from(userRoles).where(eq(userRoles.institutionId, id)),
+    db
+      .select({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        status: user.status,
+      })
+      .from(user),
+    db.query.divisions.findMany({
+      where: (t, { eq: e }) => e(t.competitionId, competition.id),
+    }),
+    db.query.venues.findMany(),
+    db
+      .select()
+      .from(competitionTimeslots)
+      .where(eq(competitionTimeslots.competitionId, competition.id)),
+  ]);
 
   const userMap = new Map(users.map((u) => [u.id, u]));
   const coordinatorIds = new Set<string>();
@@ -108,7 +95,7 @@ export default async function InstitutionDetailPage({
         actions={
           <div className="flex flex-wrap gap-2">
             <InstitutionForm institution={institution} />
-            <LinkButton href="/admin/institutions" variant="outline" size="sm">
+            <LinkButton href="/admin/institutions" size="small">
               Back
             </LinkButton>
           </div>
@@ -134,12 +121,9 @@ export default async function InstitutionDetailPage({
             institutions={[institutionOpt]}
             defaultInstitutionId={institution.id}
             lockInstitution
-            triggerSize="sm"
+            triggerSize="small"
             divisions={[...divisions]
-              .sort(
-                (a, b) =>
-                  a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
-              )
+              .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
               .map((d) => ({ id: d.id, name: d.name }))}
             venues={venues.map((v) => ({ id: v.id, name: v.name }))}
             timeslots={[...timeslots]
@@ -153,9 +137,7 @@ export default async function InstitutionDetailPage({
         <InstitutionTeamsTable
           rows={teamRows
             .map((t) => {
-              const div = t.divisionId
-                ? divisionById.get(t.divisionId)
-                : undefined;
+              const div = t.divisionId ? divisionById.get(t.divisionId) : undefined;
               return {
                 id: t.id,
                 name: formatTeamDisplayName(t, institution),

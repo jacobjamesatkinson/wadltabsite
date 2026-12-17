@@ -1,17 +1,14 @@
 "use client";
 
+import { EmptyNote } from "@/components/empty-note";
 import * as React from "react";
-import Link from "next/link";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
+import { Card, Segmented, Tabs } from "antd";
+import { RoundNav } from "@/components/round-nav";
 import { PublicDrawDivisionTable } from "./public-draw-division-table";
 import { PublicDrawVenueView } from "./public-draw-venue-view";
 import type { PublicDrawRow, RoundMenuItem } from "./types";
 
-function filterByInstitutions(
-  rows: PublicDrawRow[],
-  lockedInstitutions?: string[]
-) {
+function filterByInstitutions(rows: PublicDrawRow[], lockedInstitutions?: string[]) {
   if (!lockedInstitutions?.length) return rows;
   const allowed = new Set(lockedInstitutions);
   return rows.filter((r) => r.institutions.some((name) => allowed.has(name)));
@@ -53,12 +50,9 @@ export function PublicDrawListings({
 
   const [view, setView] = React.useState<"division" | "venue">("venue");
   const [divisionId, setDivisionId] = React.useState<string | null>(null);
-  const [localRound, setLocalRound] = React.useState<string | undefined>(
-    currentRound
-  );
+  const [localRound, setLocalRound] = React.useState<string | undefined>(currentRound);
 
-  const requestedRound =
-    roundBasePath == null ? localRound ?? currentRound : currentRound;
+  const requestedRound = roundBasePath == null ? (localRound ?? currentRound) : currentRound;
 
   const activeRound =
     requestedRound && scopedRoundMenus.some((r) => r.id === requestedRound)
@@ -67,10 +61,7 @@ export function PublicDrawListings({
   const activeRoundMeta = scopedRoundMenus.find((r) => r.id === activeRound);
 
   const roundRows = React.useMemo(
-    () =>
-      activeRound
-        ? scopedRows.filter((r) => r.roundId === activeRound)
-        : scopedRows,
+    () => (activeRound ? scopedRows.filter((r) => r.roundId === activeRound) : scopedRows),
     [scopedRows, activeRound]
   );
 
@@ -92,9 +83,7 @@ export function PublicDrawListings({
         });
       }
     }
-    return [...map.values()].sort(
-      (a, b) => a.sort - b.sort || a.name.localeCompare(b.name)
-    );
+    return [...map.values()].sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
   }, [roundRows]);
 
   const activeDivisionId =
@@ -110,129 +99,67 @@ export function PublicDrawListings({
   }, [activeRound]);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
-      <nav className="rounded-lg border bg-card" aria-label="Round draws">
-        <div className="border-b bg-muted/40 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Draws by round
-        </div>
-        <ul className="divide-y">
-          {scopedRoundMenus.length === 0 ? (
-            <li className="px-3 py-4 text-sm text-muted-foreground">
-              No published draws yet
-            </li>
-          ) : (
-            scopedRoundMenus.map((round) => {
-              const active = round.id === activeRound;
-              const className = cn(
-                "block w-full px-3 py-2 text-left text-sm hover:bg-muted/50",
-                active && "bg-muted font-medium text-foreground"
-              );
-              return (
-                <li key={round.id}>
-                  {roundBasePath != null ? (
-                    <Link
-                      href={roundHref(roundBasePath, round.id)}
-                      className={className}
-                    >
-                      {round.name}
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      className={className}
-                      onClick={() => setLocalRound(round.id)}
-                    >
-                      {round.name}
-                    </button>
-                  )}
-                </li>
-              );
-            })
-          )}
-        </ul>
-      </nav>
+    <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+      <RoundNav
+        label="Draws by round"
+        emptyText="No published draws yet"
+        rounds={scopedRoundMenus}
+        activeRoundId={activeRound ?? null}
+        links={
+          roundBasePath == null
+            ? undefined
+            : Object.fromEntries(
+                scopedRoundMenus.map(({ id }) => [id, roundHref(roundBasePath, id)])
+              )
+        }
+        onSelect={setLocalRound}
+      />
 
-      <div className="space-y-4">
-        <div className="space-y-4 rounded-lg border bg-card p-4 shadow-sm">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              {activeRoundMeta?.name ?? "Draw"}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {lockedInstitutions?.length
-                ? `${lockedInstitutions.join(", ")} · `
-                : ""}
-              {view === "venue"
-                ? `All divisions · ${roundRows.length} debate${roundRows.length === 1 ? "" : "s"}`
-                : activeDivision
-                  ? `${activeDivision.name} · ${activeDivision.rows.length} debate${activeDivision.rows.length === 1 ? "" : "s"}`
-                  : "Select a division to view its draw"}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Layout
+      <div className="min-w-0 space-y-4">
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight">
+                {activeRoundMeta?.name ?? "Draw"}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                {lockedInstitutions?.length ? `${lockedInstitutions.join(", ")} · ` : ""}
+                {view === "venue"
+                  ? `All divisions · ${roundRows.length} debate${roundRows.length === 1 ? "" : "s"}`
+                  : activeDivision
+                    ? `${activeDivision.name} · ${activeDivision.rows.length} debate${activeDivision.rows.length === 1 ? "" : "s"}`
+                    : "Select a division to view its draw"}
               </p>
-              <Tabs
-                value={view}
-                onValueChange={(v) =>
-                  setView((v as "division" | "venue") ?? "venue")
-                }
-                className="gap-0"
-              >
-                <TabsList className="h-11 w-full max-w-md sm:w-auto">
-                  <TabsTrigger value="venue" className="px-4 text-sm">
-                    By venue
-                  </TabsTrigger>
-                  <TabsTrigger value="division" className="px-4 text-sm">
-                    By division
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
             </div>
 
-            {view === "division" && divisionGroups.length > 0 ? (
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Division
-                </p>
-                <Tabs
-                  value={activeDivisionId ?? undefined}
-                  onValueChange={(v) => setDivisionId(v ?? null)}
-                  className="gap-0"
-                >
-                  <TabsList className="h-11 w-full flex-wrap justify-start sm:w-auto">
-                    {divisionGroups.map((group) => (
-                      <TabsTrigger
-                        key={group.id}
-                        value={group.id}
-                        className="px-4 text-sm"
-                      >
-                        {group.name}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </Tabs>
-              </div>
-            ) : null}
+            <Segmented
+              aria-label="Layout"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "venue", label: "By venue" },
+                { value: "division", label: "By division" },
+              ]}
+            />
           </div>
-        </div>
+          {view === "division" && divisionGroups.length > 0 ? (
+            <Tabs
+              className="mt-3!"
+              aria-label="Division"
+              activeKey={activeDivisionId ?? undefined}
+              onChange={setDivisionId}
+              items={divisionGroups.map((group) => ({ key: group.id, label: group.name }))}
+              styles={{ header: { marginBottom: 0 } }}
+            />
+          ) : null}
+        </Card>
 
         {roundRows.length === 0 ? (
-          <div className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
-            No published debates for this round
-          </div>
+          <EmptyNote>No published debates for this round</EmptyNote>
         ) : view === "venue" ? (
-          <PublicDrawVenueView
-            rows={roundRows}
-            lockedInstitutions={lockedInstitutions}
-          />
+          <PublicDrawVenueView rows={roundRows} lockedInstitutions={lockedInstitutions} />
         ) : !activeDivision ? (
-          <div className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
-            No divisions in this round
-          </div>
+          <EmptyNote>No divisions in this round</EmptyNote>
         ) : (
           <PublicDrawDivisionTable
             rows={divisionRows}

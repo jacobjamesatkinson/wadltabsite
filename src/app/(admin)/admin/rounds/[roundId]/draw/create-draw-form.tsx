@@ -1,22 +1,31 @@
 "use client";
 
+import { Alert, App, Button, Card, Checkbox, Select } from "antd";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
 import { createDraw } from "@/app/actions/draws";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import type { DrawOptions } from "@/db/schema";
 import { unwrap } from "@/lib/action";
 import type { DrawReport } from "@/lib/draw";
 import { DrawReportView } from "./draw-report";
 
 const TYPE_OPTIONS: Array<{ value: DrawOptions["type"]; label: string; hint: string }> = [
-  { value: "power_paired", label: "Power-paired", hint: "Teams on the same number of wins debate each other (Tabbycat default)." },
+  {
+    value: "power_paired",
+    label: "Power-paired",
+    hint: "Teams on the same number of wins debate each other (Tabbycat default).",
+  },
   { value: "random", label: "Random", hint: "Teams are paired at random within their group." },
-  { value: "round_robin", label: "Round-robin", hint: "Every team meets every other team in its group once." },
-  { value: "manual", label: "Manual", hint: "Create empty rooms and build every matchup yourself." },
+  {
+    value: "round_robin",
+    label: "Round-robin",
+    hint: "Every team meets every other team in its group once.",
+  },
+  {
+    value: "manual",
+    label: "Manual",
+    hint: "Create empty rooms and build every matchup yourself.",
+  },
 ];
 
 const ODD_OPTIONS: Array<{ value: DrawOptions["oddBracket"]; label: string }> = [
@@ -60,20 +69,15 @@ function SelectField<T extends string>({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <select
+      <label htmlFor={id}>{label}</label>
+      <Select
         id={id}
+        className="w-full"
         value={value}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.value as T)}
-        className="flex h-9 w-full border bg-background px-3 text-sm disabled:opacity-50"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+        onChange={onChange}
+        options={options}
+      />
     </div>
   );
 }
@@ -93,6 +97,7 @@ export function CreateDrawForm({
   /** All fatal issues are room shortfalls, which can be forced. */
   onlyRoomIssues: boolean;
 }) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [options, setOptions] = useState<DrawOptions>(defaults);
@@ -109,58 +114,83 @@ export function CreateDrawForm({
   return (
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-2">
-        <SelectField id="type" label="Draw type" value={options.type} options={TYPE_OPTIONS} onChange={(v) => set("type", v)} />
+        <SelectField
+          id="type"
+          label="Draw type"
+          value={options.type}
+          options={TYPE_OPTIONS}
+          onChange={(v) => set("type", v)}
+        />
         <div className="flex items-end pb-2 text-sm text-muted-foreground">
           {TYPE_OPTIONS.find((o) => o.value === options.type)?.hint}
         </div>
       </div>
 
       {firstRoundRandom ? (
-        <p className="border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-          Round 1 has no results to power-pair on, so it will be drawn randomly within each group.
-        </p>
+        <Alert
+          type="info"
+          showIcon
+          title="Round 1 has no results to power-pair on, so it will be drawn randomly within each group."
+        />
       ) : null}
 
       {isPP ? (
-        <fieldset className="grid gap-4 border p-4 md:grid-cols-2">
-          <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Power pairing
-          </legend>
-          <SelectField id="oddBracket" label="Odd bracket resolution" value={options.oddBracket} options={ODD_OPTIONS} onChange={(v) => set("oddBracket", v)} />
-          <SelectField
-            id="pullupRestriction"
-            label="Pull-up restriction"
-            value={options.pullupRestriction}
-            options={RESTRICTION_OPTIONS}
-            onChange={(v) => set("pullupRestriction", v)}
-            disabled={!options.oddBracket.startsWith("pullup")}
-          />
-          <SelectField id="pairingMethod" label="Pairing method" value={options.pairingMethod} options={PAIRING_OPTIONS} onChange={(v) => set("pairingMethod", v)} />
-          <SelectField
-            id="conflictAvoidance"
-            label="Conflict avoidance"
-            value={options.conflictAvoidance}
-            options={[
-              { value: "one_up_one_down", label: "One-up-one-down" },
-              { value: "off", label: "Off" },
-            ]}
-            onChange={(v) => set("conflictAvoidance", v)}
-          />
-          <div className="flex flex-wrap gap-6 md:col-span-2">
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={options.avoidHistory} onCheckedChange={(c) => set("avoidHistory", c === true)} />
-              Avoid rematches
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={options.avoidSameInstitution} onCheckedChange={(c) => set("avoidSameInstitution", c === true)} />
-              Avoid same-school debates
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={options.byeCountsAsWin} onCheckedChange={(c) => set("byeCountsAsWin", c === true)} />
-              Byes count as wins for bracketing
-            </label>
+        <Card role="group" aria-label="Power pairing" title="Power pairing">
+          <div className="grid gap-4 md:grid-cols-2">
+            <SelectField
+              id="oddBracket"
+              label="Odd bracket resolution"
+              value={options.oddBracket}
+              options={ODD_OPTIONS}
+              onChange={(v) => set("oddBracket", v)}
+            />
+            <SelectField
+              id="pullupRestriction"
+              label="Pull-up restriction"
+              value={options.pullupRestriction}
+              options={RESTRICTION_OPTIONS}
+              onChange={(v) => set("pullupRestriction", v)}
+              disabled={!options.oddBracket.startsWith("pullup")}
+            />
+            <SelectField
+              id="pairingMethod"
+              label="Pairing method"
+              value={options.pairingMethod}
+              options={PAIRING_OPTIONS}
+              onChange={(v) => set("pairingMethod", v)}
+            />
+            <SelectField
+              id="conflictAvoidance"
+              label="Conflict avoidance"
+              value={options.conflictAvoidance}
+              options={[
+                { value: "one_up_one_down", label: "One-up-one-down" },
+                { value: "off", label: "Off" },
+              ]}
+              onChange={(v) => set("conflictAvoidance", v)}
+            />
+            <div className="flex flex-wrap gap-6 md:col-span-2">
+              <Checkbox
+                checked={options.avoidHistory}
+                onChange={(e) => set("avoidHistory", e.target.checked)}
+              >
+                Avoid rematches
+              </Checkbox>
+              <Checkbox
+                checked={options.avoidSameInstitution}
+                onChange={(e) => set("avoidSameInstitution", e.target.checked)}
+              >
+                Avoid same-school debates
+              </Checkbox>
+              <Checkbox
+                checked={options.byeCountsAsWin}
+                onChange={(e) => set("byeCountsAsWin", e.target.checked)}
+              >
+                Byes count as wins for bracketing
+              </Checkbox>
+            </div>
           </div>
-        </fieldset>
+        </Card>
       ) : null}
 
       {options.type !== "manual" ? (
@@ -177,13 +207,15 @@ export function CreateDrawForm({
       ) : null}
 
       {blocked && onlyRoomIssues ? (
-        <label className="flex items-start gap-2 border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <Checkbox checked={force} onCheckedChange={(c) => setForce(c === true)} className="mt-0.5" />
-          <span>
-            Create the draw anyway and leave rooms unassigned where a venue is short. You can
-            assign rooms on the Matchups page.
-          </span>
-        </label>
+        <Alert
+          type="warning"
+          title={
+            <Checkbox checked={force} onChange={(e) => setForce(e.target.checked)}>
+              Create the draw anyway and leave rooms unassigned where a venue is short. You can
+              assign rooms on the Matchups page.
+            </Checkbox>
+          }
+        />
       ) : null}
 
       {failed ? (
@@ -197,6 +229,7 @@ export function CreateDrawForm({
 
       <div className="flex items-center gap-3">
         <Button
+          type="primary"
           disabled={pending || !canSubmit}
           onClick={() =>
             startTransition(async () => {
@@ -205,18 +238,20 @@ export function CreateDrawForm({
                 const result = unwrap(await createDraw({ roundId, options, force }));
                 if (!result.ok) {
                   setFailed(result.report);
-                  toast.error("Draw could not be created");
+                  message.error("Draw could not be created");
                   return;
                 }
-                const warnings = result.report.issues.filter((i) => i.severity === "warning").length;
-                toast.success(
+                const warnings = result.report.issues.filter(
+                  (i) => i.severity === "warning"
+                ).length;
+                message.success(
                   warnings > 0
                     ? `Draft draw created with ${warnings} warning${warnings === 1 ? "" : "s"}`
                     : "Draft draw created"
                 );
                 router.refresh();
               } catch (err) {
-                toast.error(err instanceof Error ? err.message : "Failed to create draw");
+                message.error(err instanceof Error ? err.message : "Failed to create draw");
               }
             })
           }

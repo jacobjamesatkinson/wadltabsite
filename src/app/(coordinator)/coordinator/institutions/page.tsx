@@ -1,3 +1,4 @@
+import { Card } from "antd";
 import { db } from "@/db";
 import { PageHeader } from "@/components/page-header";
 import { requireAuth } from "@/lib/auth/session";
@@ -16,14 +17,13 @@ export default async function CoordinatorInstitutionsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="My institutions" />
-      <ul className="space-y-2">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {rows.map((i) => (
-          <li key={i.id} className="rounded-lg border px-4 py-3">
-            <p className="font-medium">{i.name}</p>
-            <p className="text-sm text-muted-foreground">{i.shortName}</p>
-          </li>
+          <Card key={i.id} size="small" title={i.name}>
+            {i.shortName}
+          </Card>
         ))}
-      </ul>
+      </div>
     </div>
   );
 }

@@ -1,16 +1,20 @@
 "use client";
 
+import { App, Button, Input, Tag } from "antd";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { Lock, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
+import {
+  CloseOutlined,
+  DeleteOutlined,
+  LockOutlined,
+  ThunderboltOutlined,
+  UndoOutlined,
+} from "@ant-design/icons";
 import {
   autoAllocateVenue,
   clearVenueAllocation,
   setDebateAdjudicator,
 } from "@/app/actions/adjudicators";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { unwrap } from "@/lib/action";
 import type {
   AllocationAdjudicator,
@@ -57,6 +61,7 @@ function cellStateFor(
 }
 
 export function AllocationGrid({ data, venueId }: { data: AllocationData; venueId: string }) {
+  const { message, modal } = App.useApp();
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
   const [pickedId, setPickedId] = React.useState<string | null>(null);
@@ -64,12 +69,17 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
   const [undoStack, setUndoStack] = React.useState<UndoEntry[]>([]);
 
   const venue = data.venues.find((v) => v.id === venueId)!;
-  const adjMap = React.useMemo(() => new Map(data.adjudicators.map((a) => [a.id, a])), [data.adjudicators]);
-  const picked = pickedId ? adjMap.get(pickedId) ?? null : null;
+  const adjMap = React.useMemo(
+    () => new Map(data.adjudicators.map((a) => [a.id, a])),
+    [data.adjudicators]
+  );
+  const picked = pickedId ? (adjMap.get(pickedId) ?? null) : null;
 
   // Timeslots that have rooms at this venue (columns) and in the round (tray chips).
   const venueSlotIds = new Set(venue.cells.map((c) => c.timeslotId).filter(Boolean));
-  const roundSlotIds = new Set(data.venues.flatMap((v) => v.cells.map((c) => c.timeslotId)).filter(Boolean));
+  const roundSlotIds = new Set(
+    data.venues.flatMap((v) => v.cells.map((c) => c.timeslotId)).filter(Boolean)
+  );
   const columns = data.timeslots.filter((t) => venueSlotIds.has(t.id));
   const traySlots = data.timeslots.filter((t) => roundSlotIds.has(t.id));
 
@@ -78,35 +88,55 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
   const roomOrder = [...venue.rooms.map((r) => r.id), "__none"];
   for (const cell of venue.cells) {
     const key = cell.roomId ?? "__none";
-    const row = roomRows.get(key) ?? { label: cell.roomId ? cell.roomLabel : "No room", cells: new Map() };
+    const row = roomRows.get(key) ?? {
+      label: cell.roomId ? cell.roomLabel : "No room",
+      cells: new Map(),
+    };
     const slotKey = cell.timeslotId ?? "__none";
     const list = row.cells.get(slotKey) ?? [];
     list.push(cell);
     row.cells.set(slotKey, list);
     roomRows.set(key, row);
   }
-  const orderedRows = roomOrder.filter((id) => roomRows.has(id)).map((id) => ({ id, ...roomRows.get(id)! }));
+  const orderedRows = roomOrder
+    .filter((id) => roomRows.has(id))
+    .map((id) => ({ id, ...roomRows.get(id)! }));
 
-  const run = (fn: () => Promise<{ warnings?: string[] } | { error: string } | void>, after?: () => void) =>
+  const run = (
+    fn: () => Promise<{ warnings?: string[] } | { error: string } | void>,
+    after?: () => void
+  ) =>
     startTransition(async () => {
       try {
         const result = unwrap(await fn());
-        for (const w of result?.warnings ?? []) toast.warning(w);
+        for (const w of result?.warnings ?? []) message.warning(w);
         after?.();
         router.refresh();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed");
+        message.error(err instanceof Error ? err.message : "Failed");
       }
     });
 
-  const place = (cell: AllocationCell, adj: AllocationAdjudicator, replaceAssignmentId?: string) => {
+  const place = (
+    cell: AllocationCell,
+    adj: AllocationAdjudicator,
+    replaceAssignmentId?: string
+  ) => {
     const previous = replaceAssignmentId
-      ? cell.assignments.find((a) => a.id === replaceAssignmentId)?.adjudicatorId ?? null
+      ? (cell.assignments.find((a) => a.id === replaceAssignmentId)?.adjudicatorId ?? null)
       : null;
     run(
-      () => setDebateAdjudicator({ debateId: cell.debateId, adjudicatorId: adj.id, replaceAssignmentId }),
+      () =>
+        setDebateAdjudicator({
+          debateId: cell.debateId,
+          adjudicatorId: adj.id,
+          replaceAssignmentId,
+        }),
       () => {
-        setUndoStack((s) => [...s, { debateId: cell.debateId, previousAdjudicatorId: previous, placedAdjudicatorId: adj.id }]);
+        setUndoStack((s) => [
+          ...s,
+          { debateId: cell.debateId, previousAdjudicatorId: previous, placedAdjudicatorId: adj.id },
+        ]);
         setPickedId(null);
       }
     );
@@ -115,8 +145,17 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
   const clear = (cell: AllocationCell, assignmentId: string) => {
     const previous = cell.assignments.find((a) => a.id === assignmentId)?.adjudicatorId ?? null;
     run(
-      () => setDebateAdjudicator({ debateId: cell.debateId, adjudicatorId: null, replaceAssignmentId: assignmentId }),
-      () => setUndoStack((s) => [...s, { debateId: cell.debateId, previousAdjudicatorId: previous, placedAdjudicatorId: null }])
+      () =>
+        setDebateAdjudicator({
+          debateId: cell.debateId,
+          adjudicatorId: null,
+          replaceAssignmentId: assignmentId,
+        }),
+      () =>
+        setUndoStack((s) => [
+          ...s,
+          { debateId: cell.debateId, previousAdjudicatorId: previous, placedAdjudicatorId: null },
+        ])
     );
   };
 
@@ -146,7 +185,7 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
     if (!picked) return;
     const { state, reason } = cellStateFor(picked, cell);
     if (state === "locked") {
-      toast.error(`${picked.name}: ${reason}`);
+      message.error(`${picked.name}: ${reason}`);
       return;
     }
     place(cell, picked, replaceAssignmentId);
@@ -169,29 +208,42 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
           <span className="size-3 border border-amber-400 bg-amber-50" /> Own school
         </span>
         <div className="ml-auto flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" disabled={undoStack.length === 0} onClick={undo}>
-            <RotateCcw className="size-3.5" /> Undo
+          <Button size="small" disabled={undoStack.length === 0} onClick={undo}>
+            <UndoOutlined /> Undo
           </Button>
           <Button
-            size="sm"
-            variant="outline"
-            onClick={() => run(() => autoAllocateVenue({ roundId: data.round.id, venueId }).then((res) => {
-              const r = unwrap(res);
-              toast.success(`${r.assigned} allocated${r.unfilled ? `, ${r.unfilled} still empty` : ""}`);
-              return { warnings: r.warnings.slice(0, 5) };
-            }))}
+            size="small"
+            onClick={() =>
+              run(() =>
+                autoAllocateVenue({ roundId: data.round.id, venueId }).then((res) => {
+                  const r = unwrap(res);
+                  message.success(
+                    `${r.assigned} allocated${r.unfilled ? `, ${r.unfilled} still empty` : ""}`
+                  );
+                  return { warnings: r.warnings.slice(0, 5) };
+                })
+              )
+            }
           >
-            <Sparkles className="size-3.5" /> Auto-allocate {venue.name}
+            <ThunderboltOutlined /> Auto-allocate {venue.name}
           </Button>
           <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              if (!window.confirm(`Remove every allocation at ${venue.name}?`)) return;
-              run(() => clearVenueAllocation({ roundId: data.round.id, venueId }), () => setUndoStack([]));
-            }}
+            size="small"
+            type="text"
+            onClick={() =>
+              modal.confirm({
+                title: `Remove every allocation at ${venue.name}?`,
+                okText: "Remove all",
+                okButtonProps: { danger: true },
+                onOk: () =>
+                  run(
+                    () => clearVenueAllocation({ roundId: data.round.id, venueId }),
+                    () => setUndoStack([])
+                  ),
+              })
+            }
           >
-            <Trash2 className="size-3.5" /> Clear
+            <DeleteOutlined /> Clear
           </Button>
         </div>
       </div>
@@ -202,26 +254,35 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
         {picked ? (
           <span className="ml-2 font-medium text-foreground">
             Placing {picked.name}
-            <button type="button" onClick={() => setPickedId(null)} className="ml-1 text-xs underline underline-offset-2">
-              cancel
-            </button>
+            <Button type="link" size="small" onClick={() => setPickedId(null)}>
+              Cancel
+            </Button>
           </span>
         ) : null}
       </p>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="overflow-x-auto border">
+        <div className="overflow-x-auto rounded-lg border">
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="bg-muted/40 text-left text-xs">
-                <th className="w-24 border-b border-r px-2 py-2 font-medium text-muted-foreground">Room</th>
+                <th className="w-24 border-b border-r px-2 py-2 font-medium text-muted-foreground">
+                  Room
+                </th>
                 {columns.map((slot) => {
                   const cells = venue.cells.filter((c) => c.timeslotId === slot.id);
                   const done = cells.filter((c) => c.assignments.length >= data.panelSize).length;
                   return (
                     <th key={slot.id} className="border-b border-r px-2 py-2 last:border-r-0">
-                      <span className="font-semibold text-foreground">{formatTimeslotTime(slot.startsAt)}</span>
-                      <span className={cn("ml-2 font-normal tabular-nums", done === cells.length ? "text-emerald-700" : "text-muted-foreground")}>
+                      <span className="font-semibold text-foreground">
+                        {formatTimeslotTime(slot.startsAt)}
+                      </span>
+                      <span
+                        className={cn(
+                          "ml-2 font-normal tabular-nums",
+                          done === cells.length ? "text-emerald-700" : "text-muted-foreground"
+                        )}
+                      >
                         {done} of {cells.length} allocated
                       </span>
                     </th>
@@ -232,7 +293,9 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
             <tbody>
               {orderedRows.map((row) => (
                 <tr key={row.id} className="border-b last:border-b-0">
-                  <th className="border-r px-2 py-2 text-left align-top font-medium">{row.label}</th>
+                  <th className="border-r px-2 py-2 text-left align-top font-medium">
+                    {row.label}
+                  </th>
                   {columns.map((slot) => {
                     const cells = row.cells.get(slot.id) ?? [];
                     return (
@@ -246,7 +309,9 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
                               panelSize={data.panelSize}
                               adjMap={adjMap}
                               onPickPlaced={(id) => setPickedId((cur) => (cur === id ? null : id))}
-                              onClickSeat={(replaceAssignmentId) => onCellClick(cell, replaceAssignmentId)}
+                              onClickSeat={(replaceAssignmentId) =>
+                                onCellClick(cell, replaceAssignmentId)
+                              }
                               onClear={(assignmentId) => clear(cell, assignmentId)}
                             />
                           ))}
@@ -261,18 +326,28 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
         </div>
 
         <aside className="xl:sticky xl:top-4 xl:self-start">
-          <div className="border">
+          <div className="rounded-lg border">
             <div className="space-y-2 border-b p-3">
               <div className="flex items-baseline justify-between">
                 <h2 className="text-sm font-semibold">Adjudicators</h2>
-                <span className="text-xs text-muted-foreground">{data.adjudicators.length} people</span>
+                <span className="text-xs text-muted-foreground">
+                  {data.adjudicators.length} people
+                </span>
               </div>
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" className="h-8" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search…"
+                aria-label="Search adjudicators"
+                allowClear
+              />
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 text-[11px] text-muted-foreground">
                 <span>Where each one is, per timeslot</span>
                 <span className="flex gap-1">
                   {traySlots.map((s) => (
-                    <span key={s.id} className="w-12 text-center">{formatTimeslotTime(s.startsAt).replace(/\s?[ap]m$/i, "")}</span>
+                    <span key={s.id} className="w-12 text-center">
+                      {formatTimeslotTime(s.startsAt).replace(/\s?[ap]m$/i, "")}
+                    </span>
                   ))}
                 </span>
               </div>
@@ -292,7 +367,12 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{adj.name}</span>
-                        <span className={cn("block truncate text-xs", active ? "text-background/70" : "text-muted-foreground")}>
+                        <span
+                          className={cn(
+                            "block truncate text-xs",
+                            active ? "text-background/70" : "text-muted-foreground"
+                          )}
+                        >
                           {adj.ownInstitutionNames[0] ?? "Independent"}
                         </span>
                       </span>
@@ -303,7 +383,13 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
                           return (
                             <span
                               key={s.id}
-                              title={placed ? `${placed.roomLabel}${placed.venueId && placed.venueId !== venueId ? " (other venue)" : ""}` : away ? "Unavailable" : "Free"}
+                              title={
+                                placed
+                                  ? `${placed.roomLabel}${placed.venueId && placed.venueId !== venueId ? " (other venue)" : ""}`
+                                  : away
+                                    ? "Unavailable"
+                                    : "Free"
+                              }
                               className={cn(
                                 "inline-flex h-6 w-12 items-center justify-center border text-[11px] tabular-nums",
                                 placed
@@ -319,7 +405,11 @@ export function AllocationGrid({ data, venueId }: { data: AllocationData; venueI
                                       : "text-muted-foreground"
                               )}
                             >
-                              {placed ? `R${placed.roomLabel.replace(/^room\s*/i, "")}` : away ? "away" : "free"}
+                              {placed
+                                ? `R${placed.roomLabel.replace(/^room\s*/i, "")}`
+                                : away
+                                  ? "away"
+                                  : "free"}
                             </span>
                           );
                         })}
@@ -363,7 +453,7 @@ function GridCell({
   return (
     <div
       className={cn(
-        "space-y-1 border p-1.5",
+        "space-y-1 rounded-md border p-1.5",
         state === "open" && "border-emerald-400 bg-emerald-50/60",
         state === "own" && "border-amber-400 bg-amber-50/60",
         state === "locked" && "bg-muted/60 opacity-60"
@@ -373,11 +463,15 @@ function GridCell({
       <div className="space-y-0.5 text-xs">
         <div className="flex gap-1.5">
           <span className="w-7 shrink-0 font-semibold text-muted-foreground">AFF</span>
-          <span className={cn("truncate", !cell.affirmative && "text-destructive")}>{cell.affirmative ?? "Missing"}</span>
+          <span className={cn("truncate", !cell.affirmative && "text-destructive")}>
+            {cell.affirmative ?? "Missing"}
+          </span>
         </div>
         <div className="flex gap-1.5">
           <span className="w-7 shrink-0 font-semibold text-muted-foreground">NEG</span>
-          <span className={cn("truncate", !cell.negative && "text-destructive")}>{cell.negative ?? "Missing"}</span>
+          <span className={cn("truncate", !cell.negative && "text-destructive")}>
+            {cell.negative ?? "Missing"}
+          </span>
         </div>
       </div>
       <div className="space-y-1">
@@ -385,48 +479,59 @@ function GridCell({
           <div
             key={a.id}
             className={cn(
-              "flex h-7 items-center gap-1 border bg-background px-1.5 text-xs",
+              "flex h-7 items-center gap-1 rounded border bg-background px-1.5 text-xs",
               picked?.id === a.adjudicatorId && "border-foreground ring-2 ring-foreground/20"
             )}
           >
             <button
               type="button"
-              onClick={() => (picked && picked.id !== a.adjudicatorId ? onClickSeat(a.id) : onPickPlaced(a.adjudicatorId))}
+              onClick={() =>
+                picked && picked.id !== a.adjudicatorId
+                  ? onClickSeat(a.id)
+                  : onPickPlaced(a.adjudicatorId)
+              }
               className="min-w-0 flex-1 truncate text-left font-medium"
-              title={picked && picked.id !== a.adjudicatorId ? `Replace with ${picked.name}` : "Click to move"}
+              title={
+                picked && picked.id !== a.adjudicatorId
+                  ? `Replace with ${picked.name}`
+                  : "Click to move"
+              }
             >
               {a.adjudicatorName}
             </button>
             {ownSchool(a.adjudicatorId) ? (
-              <span className="shrink-0 border border-amber-300 bg-amber-50 px-1 text-[10px] text-amber-900">Own school</span>
+              <Tag color="gold" className="me-0!">
+                Own school
+              </Tag>
             ) : null}
-            <button
-              type="button"
+            <Button
+              type="text"
+              size="small"
+              icon={<CloseOutlined />}
               onClick={() => onClear(a.id)}
-              className="shrink-0 text-muted-foreground hover:text-foreground"
               aria-label={`Remove ${a.adjudicatorName}`}
-            >
-              <X className="size-3.5" />
-            </button>
+            />
           </div>
         ))}
         {Array.from({ length: emptySeats }).map((_, i) => (
-          <button
+          <Button
             key={`empty-${i}`}
-            type="button"
+            type="dashed"
+            size="small"
+            block
             disabled={!picked || state === "locked"}
             onClick={() => onClickSeat()}
             className={cn(
-              "flex h-7 w-full items-center justify-center gap-1 border border-dashed text-[11px]",
+              "text-xs!",
               state === "open" && "border-emerald-500 text-emerald-800",
               state === "own" && "border-amber-500 text-amber-900",
               state === "locked" && "text-muted-foreground",
               state === "neutral" && "text-muted-foreground"
             )}
           >
-            {state === "locked" ? <Lock className="size-3" /> : null}
+            {state === "locked" ? <LockOutlined /> : null}
             {picked && state !== "locked" ? `Place ${picked.name.split(" ")[0]}` : "Unallocated"}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

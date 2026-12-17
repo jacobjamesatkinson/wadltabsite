@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Toaster } from "@/components/ui/sonner";
 import { Providers } from "@/components/providers";
 import { SiteTopBar } from "@/components/site-top-bar";
 import { ensureDbReady } from "@/db";
@@ -11,8 +10,7 @@ export const runtime = "nodejs";
 
 export const metadata: Metadata = {
   title: "WADL Tab — Competition Management",
-  description:
-    "Western Australian Debating League competition management and tabulation system",
+  description: "Western Australian Debating League competition management and tabulation system",
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },
@@ -32,11 +30,10 @@ export default async function RootLayout({
 
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="font-sans antialiased" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <Providers>
           <SiteTopBar />
           {children}
-          <Toaster />
         </Providers>
       </body>
     </html>

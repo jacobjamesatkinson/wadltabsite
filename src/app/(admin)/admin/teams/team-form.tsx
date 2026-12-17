@@ -1,22 +1,12 @@
 "use client";
 
+import { App, Button, Input, Modal, Select } from "antd";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { createTeam, updateTeam } from "@/app/actions/teams";
 import { unwrap } from "@/lib/action";
 import { formatTeamDisplayName } from "@/lib/teams/display-name";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 type TeamFormProps = {
   competitionId: string;
@@ -28,7 +18,7 @@ type TeamFormProps = {
   defaultInstitutionId?: string;
   /** Hide the institution picker and keep the selected institution fixed. */
   lockInstitution?: boolean;
-  triggerSize?: "default" | "sm";
+  triggerSize?: "middle" | "small";
   team?: {
     id: string;
     competitionId: string;
@@ -53,10 +43,10 @@ export function TeamForm({
   triggerSize,
   team,
 }: TeamFormProps) {
+  const { message } = App.useApp();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const initialInstitutionId =
-    team?.institutionId ?? defaultInstitutionId ?? "";
+  const initialInstitutionId = team?.institutionId ?? defaultInstitutionId ?? "";
   const [institutionId, setInstitutionId] = useState(initialInstitutionId);
   const [divisionId, setDivisionId] = useState(team?.divisionId ?? "");
   const [venueId, setVenueId] = useState(team?.venueId ?? "");
@@ -66,7 +56,7 @@ export function TeamForm({
   const [status, setStatus] = useState(team?.status ?? "active");
   const [loading, setLoading] = useState(false);
   const editing = Boolean(team);
-  const buttonSize = triggerSize ?? (editing ? "sm" : "default");
+  const buttonSize = triggerSize ?? (editing ? "small" : "middle");
 
   const selectedInstitution = institutions.find((i) => i.id === institutionId);
   const bound = Boolean(institutionId);
@@ -74,48 +64,44 @@ export function TeamForm({
     { name: name || "?", institutionId: institutionId || null },
     selectedInstitution
   );
-  const lockedDivisionName =
-    divisions.find((d) => d.id === divisionId)?.name ?? "—";
+  const lockedDivisionName = divisions.find((d) => d.id === divisionId)?.name ?? "—";
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) return;
-        if (team) {
-          setInstitutionId(team.institutionId ?? "");
-          setDivisionId(team.divisionId ?? "");
-          setVenueId(team.venueId ?? "");
-          setTimeslotId(team.timeslotId ?? "");
-          setName(team.name);
-          setIdentifier(team.identifier);
-          setStatus(team.status);
-        } else {
-          setInstitutionId(defaultInstitutionId ?? "");
-          setDivisionId("");
-          setVenueId("");
-          setTimeslotId("");
-          setName("");
-          setIdentifier("");
-          setStatus("active");
-        }
-      }}
-    >
-      <DialogTrigger
-        render={
-          <Button
-            size={buttonSize}
-            variant={editing ? "outline" : "default"}
-          />
-        }
+    <>
+      <Button
+        size={buttonSize}
+        type={editing ? "default" : "primary"}
+        onClick={() => {
+          setOpen(true);
+
+          if (team) {
+            setInstitutionId(team.institutionId ?? "");
+            setDivisionId(team.divisionId ?? "");
+            setVenueId(team.venueId ?? "");
+            setTimeslotId(team.timeslotId ?? "");
+            setName(team.name);
+            setIdentifier(team.identifier);
+            setStatus(team.status);
+          } else {
+            setInstitutionId(defaultInstitutionId ?? "");
+            setDivisionId("");
+            setVenueId("");
+            setTimeslotId("");
+            setName("");
+            setIdentifier("");
+            setStatus("active");
+          }
+        }}
       >
         {editing ? "Edit" : "Add team"}
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{editing ? "Edit team" : "Add team"}</DialogTitle>
-        </DialogHeader>
+      </Button>
+      <Modal
+        open={open}
+        onCancel={() => setOpen(false)}
+        title={editing ? "Edit team" : "Add team"}
+        footer={null}
+        destroyOnHidden
+      >
         <form
           className="space-y-3"
           onSubmit={async (e) => {
@@ -134,24 +120,25 @@ export function TeamForm({
               };
               if (team) {
                 unwrap(await updateTeam(team.id, payload));
-                toast.success("Team updated");
+                message.success("Team updated");
               } else {
                 unwrap(await createTeam(payload));
-                toast.success("Team created");
+                message.success("Team created");
               }
               setOpen(false);
               router.refresh();
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Failed");
+              message.error(err instanceof Error ? err.message : "Failed");
             } finally {
               setLoading(false);
             }
           }}
         >
           <div className="space-y-1">
-            <Label>Institution</Label>
+            <label htmlFor="team-institution">Institution</label>
             {lockInstitution ? (
               <Input
+                id="team-institution"
                 value={
                   selectedInstitution
                     ? `${selectedInstitution.name} (${selectedInstitution.shortName})`
@@ -161,79 +148,76 @@ export function TeamForm({
                 readOnly
               />
             ) : (
-              <select
-                className="flex h-8 w-full rounded-lg border px-2 text-sm"
+              <Select
+                id="team-institution"
+                className="w-full"
                 value={institutionId}
-                onChange={(e) => setInstitutionId(e.target.value)}
-              >
-                <option value="">None (independent team)</option>
-                {institutions.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.name} ({i.shortName})
-                  </option>
-                ))}
-              </select>
+                onChange={setInstitutionId}
+                showSearch={{ optionFilterProp: "label" }}
+                options={[
+                  { value: "", label: "None (independent team)" },
+                  ...institutions.map((i) => ({
+                    value: i.id,
+                    label: `${i.name} (${i.shortName})`,
+                  })),
+                ]}
+              />
             )}
           </div>
           <div className="space-y-1">
-            <Label>Division</Label>
+            <label htmlFor="team-division">Division</label>
             {editing ? (
               <>
-                <Input value={lockedDivisionName} disabled readOnly />
+                <Input id="team-division" value={lockedDivisionName} disabled readOnly />
                 <p className="text-xs text-muted-foreground">
                   Division is set at creation and cannot change
                 </p>
               </>
             ) : (
-              <select
-                className="flex h-8 w-full rounded-lg border px-2 text-sm"
+              <Select
+                id="team-division"
+                className="w-full"
                 value={divisionId}
-                onChange={(e) => setDivisionId(e.target.value)}
-                required
-              >
-                <option value="">Select division…</option>
-                {divisions.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setDivisionId}
+                options={[
+                  { value: "", label: "Select division…" },
+                  ...divisions.map((d) => ({ value: d.id, label: d.name })),
+                ]}
+              />
             )}
           </div>
           <div className="space-y-1">
-            <Label>Venue</Label>
-            <select
-              className="flex h-8 w-full rounded-lg border px-2 text-sm"
+            <label htmlFor="team-venue">Venue</label>
+            <Select
+              id="team-venue"
+              className="w-full"
               value={venueId}
-              onChange={(e) => setVenueId(e.target.value)}
-            >
-              <option value="">Unassigned</option>
-              {venues.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
+              onChange={setVenueId}
+              showSearch={{ optionFilterProp: "label" }}
+              options={[
+                { value: "", label: "Unassigned" },
+                ...venues.map((v) => ({ value: v.id, label: v.name })),
+              ]}
+            />
           </div>
           <div className="space-y-1">
-            <Label>Timeslot</Label>
-            <select
-              className="flex h-8 w-full rounded-lg border px-2 text-sm"
+            <label htmlFor="team-timeslot">Timeslot</label>
+            <Select
+              id="team-timeslot"
+              className="w-full"
               value={timeslotId}
-              onChange={(e) => setTimeslotId(e.target.value)}
-            >
-              <option value="">Unassigned</option>
-              {timeslots.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {formatTimeslotTime(t.startsAt)}
-                </option>
-              ))}
-            </select>
+              onChange={setTimeslotId}
+              options={[
+                { value: "", label: "Unassigned" },
+                ...timeslots.map((t) => ({ value: t.id, label: formatTimeslotTime(t.startsAt) })),
+              ]}
+            />
           </div>
           {bound ? (
             <div className="space-y-1">
-              <Label>Team number</Label>
+              <label htmlFor="team-number">Team number</label>
               <Input
+                id="team-number"
                 value={name}
                 onChange={(e) => setName(e.target.value.replace(/[^\d]/g, ""))}
                 inputMode="numeric"
@@ -241,23 +225,24 @@ export function TeamForm({
                 required
               />
               <p className="text-xs text-muted-foreground">
-                Shown as <span className="font-medium text-foreground">{preview}</span> in
-                draws
+                Shown as <span className="font-medium text-foreground">{preview}</span> in draws
               </p>
             </div>
           ) : (
             <>
               <div className="space-y-1">
-                <Label>Name</Label>
+                <label htmlFor="team-name">Name</label>
                 <Input
+                  id="team-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
                 />
               </div>
               <div className="space-y-1">
-                <Label>Identifier</Label>
+                <label htmlFor="team-identifier">Identifier</label>
                 <Input
+                  id="team-identifier"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   required
@@ -267,22 +252,24 @@ export function TeamForm({
           )}
           {editing ? (
             <div className="space-y-1">
-              <Label>Status</Label>
-              <select
-                className="flex h-8 w-full rounded-lg border px-2 text-sm"
+              <label htmlFor="team-status">Status</label>
+              <Select
+                id="team-status"
+                className="w-full"
                 value={status}
-                onChange={(e) => setStatus(e.target.value)}
-              >
-                <option value="active">active</option>
-                <option value="withdrawn">withdrawn</option>
-              </select>
+                onChange={setStatus}
+                options={[
+                  { value: "active", label: "active" },
+                  { value: "withdrawn", label: "withdrawn" },
+                ]}
+              />
             </div>
           ) : null}
-          <Button type="submit" disabled={loading || (!editing && !divisionId)}>
+          <Button type="primary" htmlType="submit" disabled={loading || (!editing && !divisionId)}>
             {loading ? "Saving…" : editing ? "Save" : "Create"}
           </Button>
         </form>
-      </DialogContent>
-    </Dialog>
+      </Modal>
+    </>
   );
 }

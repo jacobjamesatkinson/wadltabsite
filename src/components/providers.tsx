@@ -1,15 +1,18 @@
 "use client";
 
+import { AntdRegistry } from "@ant-design/nextjs-registry";
+import { App, ConfigProvider } from "antd";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { DirectionProvider } from "@/components/ui/direction";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { wadlTheme } from "@/lib/theme";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <NuqsAdapter>
-      <DirectionProvider direction="ltr">
-        <TooltipProvider>{children}</TooltipProvider>
-      </DirectionProvider>
-    </NuqsAdapter>
+    <AntdRegistry layer>
+      <ConfigProvider theme={wadlTheme}>
+        <App>
+          <NuqsAdapter>{children}</NuqsAdapter>
+        </App>
+      </ConfigProvider>
+    </AntdRegistry>
   );
 }

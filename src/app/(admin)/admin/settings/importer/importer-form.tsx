@@ -1,25 +1,16 @@
 "use client";
 
+import { Alert, App, Button, Card, Input, Select } from "antd";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import {
-  importCsvPaste,
-  type ImportResult,
-} from "@/app/actions/import";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { importCsvPaste, type ImportResult } from "@/app/actions/import";
 import { unwrap } from "@/lib/action";
-import {
-  IMPORT_SPECS,
-  parseCsv,
-  type ImportKind,
-} from "@/lib/csv/parse";
+import { IMPORT_SPECS, parseCsv, type ImportKind } from "@/lib/csv/parse";
 
 const KINDS = Object.keys(IMPORT_SPECS) as ImportKind[];
 
 export function ImporterForm() {
+  const { message } = App.useApp();
   const router = useRouter();
   const [kind, setKind] = useState<ImportKind>("institutions");
   const [csv, setCsv] = useState<string>(IMPORT_SPECS.institutions.example);
@@ -48,38 +39,27 @@ export function ImporterForm() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Label htmlFor="import-kind">Import type</Label>
-        <select
+        <label htmlFor="import-kind">Import type</label>
+        <Select
           id="import-kind"
-          className="flex h-9 w-full max-w-md rounded-lg border px-2 text-sm"
+          className="w-full max-w-md"
           value={kind}
-          onChange={(e) => {
-            const next = e.target.value as ImportKind;
+          onChange={(next) => {
             setKind(next);
             setCsv(IMPORT_SPECS[next].example);
             setResult(null);
           }}
-        >
-          {KINDS.map((k) => (
-            <option key={k} value={k}>
-              {IMPORT_SPECS[k].label}
-            </option>
-          ))}
-        </select>
+          options={KINDS.map((k) => ({ value: k, label: IMPORT_SPECS[k].label }))}
+        />
       </div>
 
-      <div className="rounded-lg border p-4 text-sm">
-        <p className="font-medium">Expected columns</p>
-        <p className="mt-1 text-muted-foreground">{spec.columns}</p>
-      </div>
+      <Alert type="info" title="Expected columns" description={spec.columns} />
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor="import-csv">Paste CSV</Label>
+          <label htmlFor="import-csv">Paste CSV</label>
           <Button
-            type="button"
-            size="sm"
-            variant="outline"
+            size="small"
             onClick={() => {
               setCsv(spec.example);
               setResult(null);
@@ -88,14 +68,15 @@ export function ImporterForm() {
             Load example
           </Button>
         </div>
-        <Textarea
+        <Input.TextArea
           id="import-csv"
           value={csv}
           onChange={(e) => {
             setCsv(e.target.value);
             setResult(null);
           }}
-          className="min-h-56 font-mono text-xs"
+          rows={10}
+          className="font-mono text-xs"
           spellCheck={false}
           placeholder="Paste CSV with a header row…"
         />
@@ -110,7 +91,7 @@ export function ImporterForm() {
       </div>
 
       <Button
-        type="button"
+        type="primary"
         disabled={pending || !csv.trim() || preview?.ok === false}
         onClick={() => {
           startTransition(async () => {
@@ -118,17 +99,13 @@ export function ImporterForm() {
               const next = unwrap(await importCsvPaste({ kind, csv }));
               setResult(next);
               if (next.errors === 0) {
-                toast.success(
-                  `Imported ${next.created} created · ${next.updated} updated`
-                );
+                message.success(`Imported ${next.created} created · ${next.updated} updated`);
               } else {
-                toast.message(
-                  `Done with ${next.errors} error${next.errors === 1 ? "" : "s"}`
-                );
+                message.info(`Done with ${next.errors} error${next.errors === 1 ? "" : "s"}`);
               }
               router.refresh();
             } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Import failed");
+              message.error(err instanceof Error ? err.message : "Import failed");
             }
           });
         }}
@@ -137,11 +114,15 @@ export function ImporterForm() {
       </Button>
 
       {result ? (
-        <div className="space-y-3 rounded-lg border p-4">
-          <p className="text-sm font-medium">
-            Created {result.created} · updated {result.updated} · skipped{" "}
-            {result.skipped} · errors {result.errors}
-          </p>
+        <Card
+          size="small"
+          title={
+            <>
+              Created {result.created} · updated {result.updated} · skipped {result.skipped} ·
+              errors {result.errors}
+            </>
+          }
+        >
           <ul className="max-h-64 space-y-1 overflow-auto text-sm">
             {result.results.map((r) => (
               <li
@@ -158,7 +139,7 @@ export function ImporterForm() {
               </li>
             ))}
           </ul>
-        </div>
+        </Card>
       ) : null}
     </div>
   );
