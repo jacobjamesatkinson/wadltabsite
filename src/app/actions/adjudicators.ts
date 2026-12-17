@@ -1,10 +1,10 @@
-﻿"use server";
+"use server";
 
 import { revalidatePath } from "next/cache";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { hashPassword } from "better-auth/crypto";
-import { db } from "@/db";
+import { atomic, db } from "@/db";
 import {
   account,
   adjudicatorAssignments,
@@ -16,6 +16,7 @@ import {
 } from "@/db/schema";
 import { allocateAdjudicators, checkEligibility } from "@/lib/adjudicators/allocate";
 import {
+  type AllocationData,
   loadAllocationData,
   toCandidates,
   toDebatesForAllocation,
@@ -23,14 +24,14 @@ import {
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
-import { hasPermission, requirePermission } from "@/lib/permissions";
+import { canManageVenue, hasPermission, requirePermission, requireVenue } from "@/lib/permissions";
 
-export async function createAdjudicator(input: {
+export const createAdjudicator = atomic(async (input: {
   name: string;
   email: string;
   password?: string;
   qualifications?: string;
-}) {
+}) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "adjudicators:manage");
@@ -103,12 +104,12 @@ export async function createAdjudicator(input: {
   revalidatePath("/admin/adjudicators");
   revalidatePath("/admin/accounts");
   return { id };
-}
+});
 
-export async function updateAdjudicatorProfile(
+export const updateAdjudicatorProfile = atomic(async (
   id: string,
   input: { qualifications?: string; notes?: string; active?: boolean; name?: string }
-) {
+) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "adjudicators:manage");
@@ -150,9 +151,9 @@ export async function updateAdjudicatorProfile(
     details: data,
   });
   revalidatePath("/admin/adjudicators");
-}
+});
 
-export async function deleteAdjudicatorProfile(id: string) {
+export const deleteAdjudicatorProfile = atomic(async (id: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "adjudicators:manage");
@@ -166,9 +167,9 @@ export async function deleteAdjudicatorProfile(id: string) {
     entityId: id,
   });
   revalidatePath("/admin/adjudicators");
-}
+});
 
-export async function deleteAdjudicatorProfiles(ids: string[]) {
+export const deleteAdjudicatorProfiles = atomic(async (ids: string[]) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "adjudicators:manage");
@@ -194,7 +195,7 @@ export async function deleteAdjudicatorProfiles(ids: string[]) {
   }
   revalidatePath("/admin/adjudicators");
   return { deleted: unique.length };
-}
+});
 
 
 function revalidateAllocation(roundId: string) {
@@ -222,28 +223,46 @@ async function requireAllocator() {
   return ctx;
 }
 
+/** The requested venue, or every venue this user manages. */
+function venuesInScope(
+  ctx: Awaited<ReturnType<typeof requireAllocator>>,
+  data: AllocationData,
+  venueId?: string | null
+) {
+  if (venueId) requireVenue(ctx, venueId);
+  return data.venues.filter((v) =>
+    venueId ? v.id === venueId : canManageVenue(ctx, v.id)
+  );
+}
+
 /**
  * Set the adjudicator in a room. Enforces the same-timeslot lock and hard
  * conflicts; own-school is allowed but reported back as a warning.
  * Pass `adjudicatorId: null` to clear the slot (optionally a specific assignment).
  */
-export async function setDebateAdjudicator(params: {
+export const setDebateAdjudicator = atomic(async (params: {
   debateId: string;
   adjudicatorId: string | null;
   /** Assignment being replaced/cleared; when omitted a new seat is added. */
   replaceAssignmentId?: string | null;
   role?: string;
-}) {
+}) => {
   const ctx = await requireAllocator();
   const debate = await db.query.debates.findFirst({
     where: (t, { eq: e }) => e(t.id, params.debateId),
   });
   if (!debate) throw new Error("NOT_FOUND");
+  requireVenue(ctx, debate.venueId);
 
   if (params.replaceAssignmentId) {
     await db
       .delete(adjudicatorAssignments)
-      .where(eq(adjudicatorAssignments.id, params.replaceAssignmentId));
+      .where(
+        and(
+          eq(adjudicatorAssignments.id, params.replaceAssignmentId),
+          eq(adjudicatorAssignments.debateId, debate.id)
+        )
+      );
   }
   if (!params.adjudicatorId) {
     await writeAudit({
@@ -302,10 +321,10 @@ export async function setDebateAdjudicator(params: {
   });
   revalidateAllocation(debate.roundId);
   return { warnings: eligibility.soft.map((s) => `${adj.name}: ${s}`) };
-}
+});
 
 /** Auto-allocate every unfilled room at a venue (or the whole round). */
-export async function autoAllocateVenue(params: { roundId: string; venueId?: string | null }) {
+export const autoAllocateVenue = atomic(async (params: { roundId: string; venueId?: string | null }) => {
   const ctx = await requireAllocator();
   const data = await loadAllocationData(params.roundId);
   const competition = await db.query.competitions.findFirst({
@@ -313,9 +332,7 @@ export async function autoAllocateVenue(params: { roundId: string; venueId?: str
   });
   if (!competition) throw new Error("NOT_FOUND");
 
-  const venuesToFill = params.venueId
-    ? data.venues.filter((v) => v.id === params.venueId)
-    : data.venues;
+  const venuesToFill = venuesInScope(ctx, data, params.venueId);
   const candidates = toCandidates(data);
   const result = allocateAdjudicators({
     debates: venuesToFill.flatMap(toDebatesForAllocation),
@@ -350,15 +367,13 @@ export async function autoAllocateVenue(params: { roundId: string; venueId?: str
     unfilled: result.unfilledDebateIds.length,
     warnings: result.warnings,
   };
-}
+});
 
 /** Remove every allocation at a venue (or in the whole round). */
-export async function clearVenueAllocation(params: { roundId: string; venueId?: string | null }) {
+export const clearVenueAllocation = atomic(async (params: { roundId: string; venueId?: string | null }) => {
   const ctx = await requireAllocator();
   const data = await loadAllocationData(params.roundId);
-  const venuesToClear = params.venueId
-    ? data.venues.filter((v) => v.id === params.venueId)
-    : data.venues;
+  const venuesToClear = venuesInScope(ctx, data, params.venueId);
   const debateIds = venuesToClear.flatMap((v) => v.cells.map((c) => c.debateId));
   if (debateIds.length > 0) {
     await db
@@ -373,4 +388,4 @@ export async function clearVenueAllocation(params: { roundId: string; venueId?: 
     details: { venueId: params.venueId ?? null, debates: debateIds.length },
   });
   revalidateAllocation(params.roundId);
-}
+});

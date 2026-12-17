@@ -26,6 +26,19 @@ export default async function PostponementsPage() {
           .where(inArray(postponementRequests.institutionId, ids))
       : [];
 
+  const requestedDebates = requests.length
+    ? await db
+        .select()
+        .from(debates)
+        .where(inArray(debates.id, requests.map((r) => r.debateId)))
+    : [];
+  const debateLabel = new Map(
+    requestedDebates.map((d) => [
+      d.id,
+      `${d.affirmativeTeamName ?? "—"} v ${d.negativeTeamName ?? "—"}`,
+    ])
+  );
+
   const teamRows =
     ids.length > 0
       ? await db.select().from(teams).where(inArray(teams.institutionId, ids))
@@ -72,10 +85,15 @@ export default async function PostponementsPage() {
           <TableBody>
             {requests.map((r) => (
               <TableRow key={r.id}>
-                <TableCell className="font-mono text-xs">{r.debateId}</TableCell>
+                <TableCell>{debateLabel.get(r.debateId) ?? "—"}</TableCell>
                 <TableCell>{r.reason}</TableCell>
                 <TableCell>
                   <Badge variant="secondary">{r.status}</Badge>
+                  {r.decisionNotes ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {r.decisionNotes}
+                    </p>
+                  ) : null}
                 </TableCell>
               </TableRow>
             ))}

@@ -46,6 +46,7 @@ export type BallotDebate = {
   id: string;
   roundId: string;
   roundName: string;
+  venueId: string | null;
   venue: string;
   timeslot: string;
   room: string;
@@ -147,6 +148,7 @@ export async function loadBallotDebate(debateId: string): Promise<BallotDebate |
     id: debate.id,
     roundId: round.id,
     roundName: round.name,
+    venueId: debate.venueId,
     venue: venueRow?.name ?? "—",
     timeslot: slotRow ? formatTimeslotTime(slotRow.startsAt) : "—",
     room: roomRow?.identifier ?? "—",

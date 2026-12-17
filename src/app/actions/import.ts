@@ -23,7 +23,7 @@ import { getAuthContext } from "@/lib/auth/session";
 import { ensureSiteCompetition } from "@/lib/competition";
 import { cell, parseCsv, type ImportKind } from "@/lib/csv/parse";
 import { createId } from "@/lib/id";
-import { hasPermission, requirePermission } from "@/lib/permissions";
+import { hasPermission, requireAllVenues, requirePermission } from "@/lib/permissions";
 import { buildTeamIdentifier } from "@/lib/teams/display-name";
 import { parseTimeslotTime } from "@/lib/timeslots/format";
 
@@ -72,11 +72,11 @@ export async function importCsvPaste(input: {
       result = await importTeams(ctx.userId, rows);
       break;
     case "venues":
-      requirePermission(ctx, "venues:manage");
+      requireAllVenues(ctx);
       result = await importVenues(ctx.userId, rows);
       break;
     case "rooms":
-      requirePermission(ctx, "venues:manage");
+      requireAllVenues(ctx);
       result = await importRooms(ctx.userId, rows);
       break;
     case "adjudicators":

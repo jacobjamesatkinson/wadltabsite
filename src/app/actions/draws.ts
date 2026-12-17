@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq, ne, or } from "drizzle-orm";
-import { db } from "@/db";
+import { atomic, db } from "@/db";
 import { byes, debates, drawVersions, rounds, type DrawOptions } from "@/db/schema";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
@@ -54,13 +54,13 @@ export type CreateDrawResult =
  * Generate and save a draft draw. Refuses (without saving) when the report
  * contains fatal issues so the admin can fix the data and try again.
  */
-export async function createDraw(params: {
+export const createDraw = atomic(async (params: {
   roundId: string;
   options?: Partial<DrawOptions>;
   seed?: string;
   /** Save even if there are fatal issues such as a room shortfall. */
   force?: boolean;
-}): Promise<CreateDrawResult> {
+}): Promise<CreateDrawResult> => {
   const ctx = await requireDrawManager();
   const round = await requireRound(params.roundId);
   if (round.drawStatus !== "none") {
@@ -79,6 +79,14 @@ export async function createDraw(params: {
   if (blocking.length > 0) {
     return { ok: false, report: result.report };
   }
+
+  // Claim the round so a double submit cannot create two draws.
+  const claimed = await db
+    .update(rounds)
+    .set({ drawStatus: "draft" })
+    .where(and(eq(rounds.id, round.id), eq(rounds.drawStatus, "none")))
+    .returning();
+  if (claimed.length === 0) throw new Error("A draw already exists for this round");
 
   const versionId = createId("drv");
   await db.insert(drawVersions).values({
@@ -131,8 +139,6 @@ export async function createDraw(params: {
     });
   }
 
-  await db.update(rounds).set({ drawStatus: "draft" }).where(eq(rounds.id, round.id));
-
   await writeAudit({
     actorId: ctx.userId,
     action: "draw.create",
@@ -149,10 +155,10 @@ export async function createDraw(params: {
 
   revalidateRound(round.id);
   return { ok: true, versionId, report: result.report };
-}
+});
 
 /** Delete the round's draw entirely (debates, byes, allocations, ballots, versions). */
-export async function deleteDraw(roundId: string) {
+export const deleteDraw = atomic(async (roundId: string) => {
   const ctx = await requireDrawManager();
   const round = await requireRound(roundId);
 
@@ -178,10 +184,10 @@ export async function deleteDraw(roundId: string) {
     details: { debates: roundDebates.length, wasPublished: round.drawStatus === "published" },
   });
   revalidateRound(roundId);
-}
+});
 
 /** Release (publish) the draft draw to teams and adjudicators. */
-export async function releaseDraw(roundId: string) {
+export const releaseDraw = atomic(async (roundId: string) => {
   const ctx = await requireDrawManager();
   const round = await requireRound(roundId);
   if (round.drawStatus !== "draft") throw new Error("Only a draft draw can be released");
@@ -213,10 +219,10 @@ export async function releaseDraw(roundId: string) {
     entityId: roundId,
   });
   revalidateRound(roundId);
-}
+});
 
 /** Pull a released draw back to draft. Keeps all debates and allocations. */
-export async function unreleaseDraw(roundId: string) {
+export const unreleaseDraw = atomic(async (roundId: string) => {
   const ctx = await requireDrawManager();
   const round = await requireRound(roundId);
   if (round.drawStatus !== "published") throw new Error("Draw is not released");
@@ -239,7 +245,7 @@ export async function unreleaseDraw(roundId: string) {
     entityId: roundId,
   });
   revalidateRound(roundId);
-}
+});
 
 // ---------------------------------------------------------------------------
 // Matchup editing
@@ -270,7 +276,7 @@ function manualFlags(flags: string[] | null | undefined) {
   return [...next] as NonNullable<typeof debates.$inferInsert.flags>;
 }
 
-export async function swapSides(debateId: string) {
+export const swapSides = atomic(async (debateId: string) => {
   const ctx = await requireDrawManager();
   const debate = await requireDebate(debateId);
   await db
@@ -291,18 +297,18 @@ export async function swapSides(debateId: string) {
     entityId: debateId,
   });
   revalidateRound(debate.roundId);
-}
+});
 
 /**
  * Put a team into a side of a debate. The team must share the debate's venue,
  * timeslot and division. If the team already sits elsewhere in the round, it
  * is removed from there (and from any bye) first.
  */
-export async function placeTeam(params: {
+export const placeTeam = atomic(async (params: {
   debateId: string;
   side: "affirmative" | "negative";
   teamId: string;
-}) {
+}) => {
   const ctx = await requireDrawManager();
   const debate = await requireDebate(params.debateId);
   const found = await teamDisplayName(params.teamId);
@@ -381,13 +387,13 @@ export async function placeTeam(params: {
   });
   revalidateRound(debate.roundId);
   return { displacedTeamId: movingAcross ? null : displaced };
-}
+});
 
 /** Remove a team from one side of a debate (it returns to the unallocated tray). */
-export async function unplaceTeam(params: {
+export const unplaceTeam = atomic(async (params: {
   debateId: string;
   side: "affirmative" | "negative";
-}) {
+}) => {
   const ctx = await requireDrawManager();
   const debate = await requireDebate(params.debateId);
   await db
@@ -406,15 +412,15 @@ export async function unplaceTeam(params: {
     details: params,
   });
   revalidateRound(debate.roundId);
-}
+});
 
 /** Add an empty room to a venue/timeslot/division group. */
-export async function addDebate(params: {
+export const addDebate = atomic(async (params: {
   roundId: string;
   venueId: string;
   timeslotId: string;
   divisionId: string;
-}) {
+}) => {
   const ctx = await requireDrawManager();
   const round = await requireRound(params.roundId);
   if (round.drawStatus === "none") throw new Error("Create a draw first");
@@ -452,10 +458,10 @@ export async function addDebate(params: {
   });
   revalidateRound(round.id);
   return { id };
-}
+});
 
 /** Remove a room. Any teams in it return to the unallocated tray. */
-export async function removeDebate(debateId: string) {
+export const removeDebate = atomic(async (debateId: string) => {
   const ctx = await requireDrawManager();
   const debate = await requireDebate(debateId);
   await db.delete(debates).where(eq(debates.id, debateId));
@@ -467,10 +473,10 @@ export async function removeDebate(debateId: string) {
     details: { affirmativeTeamId: debate.affirmativeTeamId, negativeTeamId: debate.negativeTeamId },
   });
   revalidateRound(debate.roundId);
-}
+});
 
 /** Set (or clear) the physical room. Room must belong to the debate's venue. */
-export async function setDebateRoom(params: { debateId: string; roomId: string | null }) {
+export const setDebateRoom = atomic(async (params: { debateId: string; roomId: string | null }) => {
   const ctx = await requireDrawManager();
   const debate = await requireDebate(params.debateId);
 
@@ -512,10 +518,10 @@ export async function setDebateRoom(params: { debateId: string; roomId: string |
     details: params,
   });
   revalidateRound(debate.roundId);
-}
+});
 
 /** Give an unallocated team a bye for the round. */
-export async function giveBye(params: { roundId: string; teamId: string }) {
+export const giveBye = atomic(async (params: { roundId: string; teamId: string }) => {
   const ctx = await requireDrawManager();
   const round = await requireRound(params.roundId);
   const inDebate = await db.query.debates.findFirst({
@@ -551,9 +557,9 @@ export async function giveBye(params: { roundId: string; teamId: string }) {
     details: params,
   });
   revalidateRound(round.id);
-}
+});
 
-export async function removeBye(byeId: string) {
+export const removeBye = atomic(async (byeId: string) => {
   const ctx = await requireDrawManager();
   const bye = await db.query.byes.findFirst({ where: (t, { eq: e }) => e(t.id, byeId) });
   if (!bye) throw new Error("NOT_FOUND");
@@ -568,4 +574,4 @@ export async function removeBye(byeId: string) {
     details: { teamId: bye.teamId },
   });
   revalidateRound(bye.roundId);
-}
+});

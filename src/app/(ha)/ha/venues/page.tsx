@@ -1,4 +1,6 @@
 import { db } from "@/db";
+import { requireAuth } from "@/lib/auth/session";
+import { canManageVenue } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
 import {
   Table,
@@ -11,10 +13,13 @@ import {
 import { RoomForm } from "@/app/(admin)/admin/venues/room-form";
 
 export default async function HaVenuesPage() {
-  const [venues, rooms] = await Promise.all([
+  const ctx = await requireAuth();
+  const [allVenues, rooms] = await Promise.all([
     db.query.venues.findMany(),
     db.query.rooms.findMany(),
   ]);
+
+  const venues = allVenues.filter((v) => canManageVenue(ctx, v.id));
 
   return (
     <div className="space-y-6">

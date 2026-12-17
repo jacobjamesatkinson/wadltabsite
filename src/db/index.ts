@@ -2,6 +2,7 @@ import { drizzle as drizzlePg } from "drizzle-orm/postgres-js";
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import postgres from "postgres";
+import { AsyncLocalStorage } from "async_hooks";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -233,10 +234,30 @@ function getDb(): AppDb {
   return isPgliteMode() ? createPgliteDb() : createPostgresDb();
 }
 
-/** Lazily initialised database client. */
+const activeTx = new AsyncLocalStorage<AppDb>();
+
+/**
+ * Run `fn` in one transaction: everything it writes through `db`, helpers included,
+ * commits together or not at all. Nested calls join the outer transaction.
+ * Do not catch a failed query inside `fn` and carry on — Postgres aborts the transaction.
+ */
+export function atomic<Args extends unknown[], Result>(
+  fn: (...args: Args) => Promise<Result>
+): (...args: Args) => Promise<Result> {
+  return async (...args) => {
+    if (activeTx.getStore()) return fn(...args);
+    // Both drivers share this call shape; the union type hides it.
+    const real = getDb() as ReturnType<typeof drizzlePg<typeof schema>>;
+    return real.transaction((tx) =>
+      activeTx.run(tx as unknown as AppDb, () => fn(...args))
+    );
+  };
+}
+
+/** Lazily initialised database client; inside `atomic` it is the transaction. */
 export const db = new Proxy({} as AppDb, {
   get(_target, prop, receiver) {
-    const real = getDb();
+    const real = activeTx.getStore() ?? getDb();
     const value = Reflect.get(real, prop, receiver);
     return typeof value === "function" ? value.bind(real) : value;
   },
@@ -255,7 +276,7 @@ export async function ensureDbReady() {
       console.error(
         "[db] PGlite data appears corrupt or locked.",
         err instanceof Error ? err.message : err,
-        "\nReset with: Remove-Item -Recurse -Force data\\pglite; pnpm db:setup"
+        "\nReset with: Remove-Item -Recurse -Force data\\pglite; npm run db:setup"
       );
       throw err;
     }

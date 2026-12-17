@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth/client";
 
-export function LoginForm() {
+export function LoginForm({ notice }: { notice?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -37,6 +37,11 @@ export function LoginForm() {
             Access your WADL Tab workspace
           </p>
         </div>
+        {notice ? (
+          <p role="alert" className="text-sm text-destructive">
+            {notice}
+          </p>
+        ) : null}
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>

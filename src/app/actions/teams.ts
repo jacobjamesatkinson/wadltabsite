@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { atomic, db } from "@/db";
 import {
   ballots,
   byes,
@@ -15,6 +15,7 @@ import {
   teams,
 } from "@/db/schema";
 import { writeAudit } from "@/lib/audit";
+import { appBaseUrl } from "@/lib/app-url";
 import { getAuthContext } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
 import {
@@ -23,7 +24,14 @@ import {
   hasPermission,
 } from "@/lib/permissions";
 import { buildTeamIdentifier } from "@/lib/teams/display-name";
-import { generateRawToken, hashToken, tokenPrefix } from "@/lib/tokens";
+import {
+  generateRawToken,
+  hashToken,
+  isSealed,
+  openToken,
+  sealToken,
+  tokenPrefix,
+} from "@/lib/tokens";
 
 const teamSchema = z.object({
   competitionId: z.string(),
@@ -68,7 +76,7 @@ function assertTeamAccess(
   if (!canAccessInstitution(ctx, institutionId)) throw new Error("FORBIDDEN");
 }
 
-export async function updateTeam(id: string, input: z.infer<typeof teamSchema>) {
+export const updateTeam = atomic(async (id: string, input: z.infer<typeof teamSchema>) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   const data = teamSchema.parse(input);
@@ -111,7 +119,7 @@ export async function updateTeam(id: string, input: z.infer<typeof teamSchema>) 
   revalidatePath(`/admin/teams/${id}`);
   revalidatePath("/coordinator/teams");
   revalidatePath("/");
-}
+});
 
 async function purgeTeam(id: string) {
   await db
@@ -132,7 +140,7 @@ async function purgeTeam(id: string) {
   await db.delete(teams).where(eq(teams.id, id));
 }
 
-export async function deleteTeams(ids: string[]) {
+export const deleteTeams = atomic(async (ids: string[]) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
 
@@ -162,9 +170,9 @@ export async function deleteTeams(ids: string[]) {
   revalidatePath("/admin/teams");
   revalidatePath("/coordinator/teams");
   return { deleted };
-}
+});
 
-export async function createTeam(input: z.infer<typeof teamSchema>) {
+export const createTeam = atomic(async (input: z.infer<typeof teamSchema>) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   const data = teamSchema.parse(input);
@@ -203,9 +211,9 @@ export async function createTeam(input: z.infer<typeof teamSchema>) {
     revalidatePath(`/admin/institutions/${fields.institutionId}`);
   }
   return { id };
-}
+});
 
-export async function addSpeaker(teamId: string, name: string) {
+export const addSpeaker = atomic(async (teamId: string, name: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
 
@@ -231,9 +239,9 @@ export async function addSpeaker(teamId: string, name: string) {
   revalidatePath(`/admin/teams/${teamId}`);
   revalidatePath("/coordinator/teams");
   return { id };
-}
+});
 
-export async function removeSpeaker(speakerId: string) {
+export const removeSpeaker = atomic(async (speakerId: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
 
@@ -257,11 +265,7 @@ export async function removeSpeaker(speakerId: string) {
   revalidatePath("/admin/teams");
   revalidatePath(`/admin/teams/${team.id}`);
   revalidatePath("/coordinator/teams");
-}
-
-function teamPortalBaseUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-}
+});
 
 async function assertCanManageTeamTokens(teamId: string) {
   const ctx = await getAuthContext();
@@ -276,10 +280,10 @@ async function assertCanManageTeamTokens(teamId: string) {
 }
 
 /** Return the existing active private URL, or create one if none exists. */
-export async function getOrCreateTeamAccessLink(
+export const getOrCreateTeamAccessLink = atomic(async (
   teamId: string,
-  canEditSpeakers = true
-): Promise<{ url: string; rawToken: string; created: boolean }> {
+  canEditSpeakers: boolean = true
+): Promise<{ url: string; rawToken: string; created: boolean }> => {
   const { ctx } = await assertCanManageTeamTokens(teamId);
 
   const [existing] = await db
@@ -290,10 +294,11 @@ export async function getOrCreateTeamAccessLink(
     )
     .limit(1);
 
-  if (existing?.accessToken) {
+  const existingToken = openToken(existing?.accessToken ?? null);
+  if (existingToken) {
     return {
-      url: `${teamPortalBaseUrl()}/team/${existing.accessToken}`,
-      rawToken: existing.accessToken,
+      url: `${appBaseUrl()}/team/${existingToken}`,
+      rawToken: existingToken,
       created: false,
     };
   }
@@ -312,7 +317,7 @@ export async function getOrCreateTeamAccessLink(
     teamId,
     tokenHash: hashToken(raw),
     tokenPrefix: tokenPrefix(raw),
-    accessToken: raw,
+    accessToken: sealToken(raw),
     canEditSpeakers,
     createdBy: ctx.userId,
   });
@@ -325,29 +330,48 @@ export async function getOrCreateTeamAccessLink(
   });
   revalidatePath(`/admin/teams/${teamId}`);
   return {
-    url: `${teamPortalBaseUrl()}/team/${raw}`,
+    url: `${appBaseUrl()}/team/${raw}`,
     rawToken: raw,
     created: true,
   };
-}
+});
 
 /** Create private URLs for every team that does not already have an active link. */
-export async function generateAllTeamAccessLinks(): Promise<{
+export const generateAllTeamAccessLinks = atomic(async (): Promise<{
   created: number;
   existing: number;
   total: number;
-}> {
+}> => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "teams:manage_all");
+
+  const active = await db
+    .select()
+    .from(teamAccessTokens)
+    .where(isNull(teamAccessTokens.revokedAt));
+  const linked = new Set(active.map((t) => t.teamId));
+
+  // Encrypt links saved before encryption was added.
+  for (const token of await db.select().from(teamAccessTokens)) {
+    if (!token.accessToken || isSealed(token.accessToken)) continue;
+    await db
+      .update(teamAccessTokens)
+      .set({ accessToken: sealToken(token.accessToken) })
+      .where(eq(teamAccessTokens.id, token.id));
+  }
 
   const allTeams = await db.select({ id: teams.id }).from(teams);
   let created = 0;
   let existing = 0;
   for (const team of allTeams) {
-    const result = await getOrCreateTeamAccessLink(team.id, true);
-    if (result.created) created += 1;
-    else existing += 1;
+    // Skip any active link, even one we can no longer display: teams may be using it.
+    if (linked.has(team.id)) {
+      existing += 1;
+      continue;
+    }
+    await getOrCreateTeamAccessLink(team.id, true);
+    created += 1;
   }
 
   await writeAudit({
@@ -360,13 +384,13 @@ export async function generateAllTeamAccessLinks(): Promise<{
   revalidatePath("/admin/teams");
   revalidatePath("/admin/settings");
   return { created, existing, total: allTeams.length };
-}
+});
 
 /** Explicitly revoke the current link and issue a new one. */
-export async function regenerateTeamAccessLink(
+export const regenerateTeamAccessLink = atomic(async (
   teamId: string,
-  canEditSpeakers = true
-): Promise<{ url: string; rawToken: string }> {
+  canEditSpeakers: boolean = true
+): Promise<{ url: string; rawToken: string }> => {
   const { ctx } = await assertCanManageTeamTokens(teamId);
 
   await db
@@ -381,7 +405,7 @@ export async function regenerateTeamAccessLink(
     teamId,
     tokenHash: hashToken(raw),
     tokenPrefix: tokenPrefix(raw),
-    accessToken: raw,
+    accessToken: sealToken(raw),
     canEditSpeakers,
     createdBy: ctx.userId,
   });
@@ -394,10 +418,10 @@ export async function regenerateTeamAccessLink(
   });
   revalidatePath(`/admin/teams/${teamId}`);
   return {
-    url: `${teamPortalBaseUrl()}/team/${raw}`,
+    url: `${appBaseUrl()}/team/${raw}`,
     rawToken: raw,
   };
-}
+});
 
 function revalidateTeamPortal(rawToken: string, teamId: string) {
   revalidatePath(`/team/${rawToken}`);
@@ -407,7 +431,7 @@ function revalidateTeamPortal(rawToken: string, teamId: string) {
   revalidatePath(`/admin/teams/${teamId}`);
 }
 
-export async function studentAddSpeaker(rawToken: string, name: string) {
+export const studentAddSpeaker = atomic(async (rawToken: string, name: string) => {
   const token = await db.query.teamAccessTokens.findFirst({
     where: (t, { eq: e }) => e(t.tokenHash, hashToken(rawToken)),
   });
@@ -427,16 +451,16 @@ export async function studentAddSpeaker(rawToken: string, name: string) {
   });
   revalidateTeamPortal(rawToken, token.teamId);
   return { id };
-}
+});
 
 /**
  * Remove a speaker immediately if they have never appeared on a ballot.
  * Otherwise create a pending deletion request for admin approval.
  */
-export async function studentRemoveOrRequestSpeakerDeletion(
+export const studentRemoveOrRequestSpeakerDeletion = atomic(async (
   rawToken: string,
   speakerId: string
-): Promise<{ mode: "deleted" | "requested" }> {
+): Promise<{ mode: "deleted" | "requested" }> => {
   const token = await db.query.teamAccessTokens.findFirst({
     where: (t, { eq: e }) => e(t.tokenHash, hashToken(rawToken)),
   });
@@ -498,9 +522,9 @@ export async function studentRemoveOrRequestSpeakerDeletion(
   });
   revalidateTeamPortal(rawToken, token.teamId);
   return { mode: "requested" };
-}
+});
 
-export async function approveSpeakerDeletion(requestId: string) {
+export const approveSpeakerDeletion = atomic(async (requestId: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "teams:manage_all");
@@ -523,9 +547,9 @@ export async function approveSpeakerDeletion(requestId: string) {
   });
   revalidatePath(`/admin/teams/${teamId}`);
   revalidatePath("/admin/teams");
-}
+});
 
-export async function rejectSpeakerDeletion(requestId: string) {
+export const rejectSpeakerDeletion = atomic(async (requestId: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "teams:manage_all");
@@ -553,4 +577,4 @@ export async function rejectSpeakerDeletion(requestId: string) {
   });
   revalidatePath(`/admin/teams/${request.teamId}`);
   revalidatePath("/admin/teams");
-}
+});

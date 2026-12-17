@@ -6,13 +6,13 @@
 |-------------|----------|------|
 | Local/dev | PGlite (`./data/pglite`) | `npm run dev` |
 | Self-hosted testing | Postgres 16 (Docker Compose) | Docker / VPS |
-| Production (planned) | Neon (or other managed Postgres) | Vercel |
+| Production | Managed Postgres | Azure |
 
 ## Required environment variables
 
 - `DATABASE_URL`
-- `BETTER_AUTH_SECRET` (≥32 characters)
-- `BETTER_AUTH_URL` / `NEXT_PUBLIC_APP_URL` (canonical public URL)
+- `BETTER_AUTH_SECRET` (≥32 characters; also encrypts stored team links, so changing it means links can no longer be displayed, though they keep working)
+- `BETTER_AUTH_URL` (canonical public URL; also used in invitation and team links)
 - Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
 ## Self-hosted Docker
@@ -35,15 +35,13 @@ docker compose exec postgres pg_dump -U wadl wadl_tab > backup-$(date +%F).sql
 cat backup.sql | docker compose exec -T postgres psql -U wadl wadl_tab
 ```
 
-## Vercel + Neon cutover
+## Azure
 
-1. Create a Neon project; enable connection pooling if desired
-2. Add env vars in Vercel project settings
-3. Run migrations once against Neon (`npm run db:migrate` with Neon `DATABASE_URL`)
-4. Deploy via Vercel Git integration or `vercel deploy`
-5. Verify `/login`, `/public/draw`, and an admin mutation write an audit row
+npm is the only package manager (`package-lock.json`). Azure's Oryx builder and the Dockerfile both use it.
 
-Application code is portable: only `DATABASE_URL` and auth URLs change.
+1. Set the environment variables above in the app's settings
+2. Run `npm run db:migrate` with the production `DATABASE_URL` before releasing code that adds a migration
+3. Deploy, then check `/login`, `/`, and that an admin change writes an audit row
 
 ## Recovery notes
 

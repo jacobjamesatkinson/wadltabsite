@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { hashPassword } from "better-auth/crypto";
-import { db } from "@/db";
+import { atomic, db } from "@/db";
 import {
   account,
   adjudicatorProfiles,
@@ -15,6 +15,7 @@ import {
 } from "@/db/schema";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
+import { insertAccount } from "@/lib/accounts";
 import { createId } from "@/lib/id";
 import { requirePermission } from "@/lib/permissions";
 import type { AppRole } from "@/lib/permissions/types";
@@ -25,6 +26,7 @@ const createUserSchema = z.object({
   password: z.string().min(8),
   role: z.enum(["admin", "coordinator", "adjudicator", "head_adjudicator"]),
   institutionIds: z.array(z.string()).optional().default([]),
+  venueId: z.string().nullable().optional(),
 });
 
 async function upsertCredentialPassword(userId: string, password: string) {
@@ -49,7 +51,7 @@ async function upsertCredentialPassword(userId: string, password: string) {
   }
 }
 
-export async function createAccount(input: z.infer<typeof createUserSchema>) {
+export const createAccount = atomic(async (input: z.input<typeof createUserSchema>) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
@@ -64,52 +66,14 @@ export async function createAccount(input: z.infer<typeof createUserSchema>) {
   });
   if (existing) throw new Error("A user with that email already exists");
 
-  const userId = createId("usr");
-  await db.insert(user).values({
-    id: userId,
-    name: data.name,
-    email: data.email.toLowerCase(),
-    emailVerified: true,
-    status: "active",
-  });
-  await upsertCredentialPassword(userId, data.password);
-
-  if (data.role === "coordinator") {
-    for (const institutionId of data.institutionIds) {
-      await db.insert(userRoles).values({
-        id: createId("role"),
-        userId,
-        role: "coordinator",
-        institutionId,
-      });
-      await db.insert(institutionMemberships).values({
-        id: createId("mem"),
-        userId,
-        institutionId,
-        permission: "coordinator",
-      });
-    }
-  } else {
-    await db.insert(userRoles).values({
-      id: createId("role"),
-      userId,
-      role: data.role,
-    });
-    if (data.role === "adjudicator") {
-      await db.insert(adjudicatorProfiles).values({
-        id: createId("adj"),
-        userId,
-        active: true,
-      });
-    }
-  }
+  const userId = await insertAccount(data);
 
   await writeAudit({
     actorId: ctx.userId,
     action: "account.create",
     entityType: "user",
     entityId: userId,
-    details: { email: data.email, role: data.role, institutionIds: data.institutionIds },
+    details: { email: data.email, role: data.role, institutionIds: data.institutionIds, venueId: data.venueId },
   });
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/adjudicators");
@@ -118,9 +82,9 @@ export async function createAccount(input: z.infer<typeof createUserSchema>) {
     revalidatePath(`/admin/institutions/${institutionId}`);
   }
   return { id: userId };
-}
+});
 
-export async function setUserPassword(userId: string, password: string) {
+export const setUserPassword = atomic(async (userId: string, password: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
@@ -137,9 +101,9 @@ export async function setUserPassword(userId: string, password: string) {
     entityId: userId,
   });
   revalidatePath("/admin/accounts");
-}
+});
 
-export async function updateUserStatus(userId: string, status: "active" | "disabled") {
+export const updateUserStatus = atomic(async (userId: string, status: "active" | "disabled") => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
@@ -155,12 +119,12 @@ export async function updateUserStatus(userId: string, status: "active" | "disab
     details: { status },
   });
   revalidatePath("/admin/accounts");
-}
+});
 
-export async function updateUserProfile(
+export const updateUserProfile = atomic(async (
   userId: string,
   input: { name: string; email: string }
-) {
+) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
@@ -183,12 +147,12 @@ export async function updateUserProfile(
     details: data,
   });
   revalidatePath("/admin/accounts");
-}
+});
 
-export async function assignCoordinatorInstitution(
+export const assignCoordinatorInstitution = atomic(async (
   userId: string,
   institutionId: string
-) {
+) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
@@ -234,12 +198,12 @@ export async function assignCoordinatorInstitution(
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/institutions");
   revalidatePath(`/admin/institutions/${institutionId}`);
-}
+});
 
-export async function removeCoordinatorInstitution(
+export const removeCoordinatorInstitution = atomic(async (
   userId: string,
   institutionId: string
-) {
+) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
@@ -272,13 +236,15 @@ export async function removeCoordinatorInstitution(
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/institutions");
   revalidatePath(`/admin/institutions/${institutionId}`);
-}
+});
 
-export async function addUserRole(
+export const addUserRole = atomic(async (
   userId: string,
   role: AppRole,
-  institutionId?: string
-) {
+  institutionId?: string,
+  /** Head adjudicators only; omit for every venue. */
+  venueId?: string
+) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
@@ -289,14 +255,19 @@ export async function addUserRole(
     return;
   }
 
-  const existing = await db.query.userRoles.findFirst({
+  const roleVenueId = role === "head_adjudicator" ? venueId || null : null;
+  const held = await db.query.userRoles.findMany({
     where: (t, { and: a, eq: e }) => a(e(t.userId, userId), e(t.role, role)),
   });
-  if (!existing) {
+  if (roleVenueId && held.some((r) => !r.venueId)) {
+    throw new Error("Already covers every venue — remove that role before limiting to one");
+  }
+  if (!held.some((r) => r.venueId === roleVenueId)) {
     await db.insert(userRoles).values({
       id: createId("role"),
       userId,
       role,
+      venueId: roleVenueId,
     });
   }
   if (role === "adjudicator") {
@@ -316,13 +287,13 @@ export async function addUserRole(
     action: "account.role_add",
     entityType: "user",
     entityId: userId,
-    details: { role, institutionId },
+    details: { role, institutionId, venueId: roleVenueId },
   });
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/adjudicators");
-}
+});
 
-export async function removeUserRole(roleId: string) {
+export const removeUserRole = atomic(async (roleId: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
@@ -349,9 +320,9 @@ export async function removeUserRole(roleId: string) {
     details: { userId: role.userId, role: role.role },
   });
   revalidatePath("/admin/accounts");
-}
+});
 
-export async function deleteAccount(userId: string) {
+export const deleteAccount = atomic(async (userId: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
@@ -370,9 +341,9 @@ export async function deleteAccount(userId: string) {
   });
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/adjudicators");
-}
+});
 
-export async function deleteInvitation(id: string) {
+export const deleteInvitation = atomic(async (id: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
@@ -384,4 +355,4 @@ export async function deleteInvitation(id: string) {
     entityId: id,
   });
   revalidatePath("/admin/accounts");
-}
+});

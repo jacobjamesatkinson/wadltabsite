@@ -2,27 +2,13 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { appBaseUrl } from "@/lib/app-url";
 
 const googleEnabled =
   Boolean(process.env.GOOGLE_CLIENT_ID) && Boolean(process.env.GOOGLE_CLIENT_SECRET);
 
-/** Better Auth requires an absolute URL including the scheme. */
-function resolveAuthBaseURL() {
-  const raw =
-    process.env.BETTER_AUTH_URL ??
-    process.env.NEXT_PUBLIC_APP_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined) ??
-    "http://localhost:3000";
-
-  if (/^https?:\/\//i.test(raw)) return raw;
-  if (raw.includes("localhost") || raw.startsWith("127.")) {
-    return `http://${raw}`;
-  }
-  return `https://${raw}`;
-}
-
 export const auth = betterAuth({
-  baseURL: resolveAuthBaseURL(),
+  baseURL: appBaseUrl(),
   secret: process.env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, {
     provider: "pg",
@@ -35,12 +21,15 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
+    // Accounts come from admins or invitations only.
+    disableSignUp: true,
   },
   socialProviders: googleEnabled
     ? {
         google: {
           clientId: process.env.GOOGLE_CLIENT_ID!,
           clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+          disableSignUp: true,
         },
       }
     : undefined,

@@ -85,18 +85,41 @@ export function canAccessInstitution(
   return institutionIdsFor(ctx).includes(institutionId);
 }
 
-export function canAccessCompetitionAsHA(
+/** Venues the user is limited to, or null when unrestricted (admins, head adjudicators without a venue). */
+export function venueScope(ctx: AuthContext): string[] | null {
+  if (hasPermission(ctx, "admin:manage")) return null;
+  const venueIds: string[] = [];
+  for (const r of ctx.roles) {
+    if (r.role !== "head_adjudicator") continue;
+    if (!r.venueId) return null;
+    venueIds.push(r.venueId);
+  }
+  return venueIds;
+}
+
+export function canManageVenue(
   ctx: AuthContext,
-  competitionId: string,
-  venueId?: string | null
+  venueId: string | null | undefined
 ): boolean {
-  if (hasPermission(ctx, "admin:manage")) return true;
-  return ctx.roles.some(
-    (r) =>
-      r.role === "head_adjudicator" &&
-      (r.competitionId === competitionId || !r.competitionId) &&
-      (!venueId || !r.venueId || r.venueId === venueId)
-  );
+  if (!hasPermission(ctx, "ha:venue_manage")) return false;
+  const scope = venueScope(ctx);
+  return scope === null || (Boolean(venueId) && scope.includes(venueId!));
+}
+
+/** May confirm, discard or enter ballots for any debate at this venue. */
+export function canReviewBallots(ctx: AuthContext, venueId: string | null | undefined): boolean {
+  return hasPermission(ctx, "ballots:review") && canManageVenue(ctx, venueId);
+}
+
+export function requireVenue(ctx: AuthContext, venueId: string | null | undefined) {
+  if (!canManageVenue(ctx, venueId)) throw new Error("FORBIDDEN");
+}
+
+/** For actions that span every venue, such as creating one. */
+export function requireAllVenues(ctx: AuthContext) {
+  if (!hasPermission(ctx, "ha:venue_manage") || venueScope(ctx) !== null) {
+    throw new Error("FORBIDDEN");
+  }
 }
 
 export async function loadAuthContext(userId: string): Promise<AuthContext | null> {

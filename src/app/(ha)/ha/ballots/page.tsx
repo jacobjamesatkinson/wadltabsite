@@ -2,6 +2,8 @@ import { asc, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { ballots, rounds, user } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
+import { requireAuth } from "@/lib/auth/session";
+import { canManageVenue } from "@/lib/permissions";
 import { loadDrawView } from "@/lib/draw/view";
 import { HaRoundNav } from "../ha-round-nav";
 import { HaBallotsTable, type HaBallotRow } from "./ha-ballots-table";
@@ -21,7 +23,8 @@ export default async function HaBallotsPage({
     null;
 
   const view = active ? await loadDrawView(active.id) : null;
-  const debates = view?.debates ?? [];
+  const ctx = await requireAuth();
+  const debates = (view?.debates ?? []).filter((d) => canManageVenue(ctx, d.venueId));
   const debateIds = debates.map((d) => d.id);
   const [ballotRows, users] = await Promise.all([
     debateIds.length

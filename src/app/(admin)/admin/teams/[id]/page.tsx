@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
+import { appBaseUrl } from "@/lib/app-url";
+import { openToken } from "@/lib/tokens";
 import {
   ballots,
   competitionTimeslots,
@@ -151,10 +153,9 @@ export default async function TeamDetailPage({
     })
     .sort((a, b) => a.roundNumber - b.roundNumber);
 
+  const activeTokenValue = openToken(activeToken?.accessToken ?? null);
   const privateUrl =
-    activeToken?.accessToken != null
-      ? `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/team/${activeToken.accessToken}`
-      : null;
+    activeTokenValue !== null ? `${appBaseUrl()}/team/${activeTokenValue}` : null;
 
   const displayName = formatTeamDisplayName(team, institution);
 
@@ -205,7 +206,11 @@ export default async function TeamDetailPage({
         }
       />
 
-      <TeamPrivateLink teamId={team.id} initialUrl={privateUrl} />
+      <TeamPrivateLink
+        teamId={team.id}
+        initialUrl={privateUrl}
+        hasActiveLink={activeToken != null}
+      />
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">Speakers</h2>

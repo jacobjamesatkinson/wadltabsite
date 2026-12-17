@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { requireAuth } from "@/lib/auth/session";
 import { loadBallotDebate } from "@/lib/ballots/load";
-import { hasPermission } from "@/lib/permissions";
+import { canReviewBallots } from "@/lib/permissions";
 import { RoundStepNav } from "../../../round-step-nav";
 
 export default async function AdminBallotPage({
@@ -18,7 +18,7 @@ export default async function AdminBallotPage({
   const ctx = await requireAuth();
   const debate = await loadBallotDebate(debateId);
   if (!debate || debate.roundId !== roundId) notFound();
-  const canConfirm = hasPermission(ctx, "ballots:review") || hasPermission(ctx, "results:manage");
+  const canConfirm = canReviewBallots(ctx, debate.venueId);
   const returnTo = `/admin/rounds/${roundId}/results`;
 
   return (

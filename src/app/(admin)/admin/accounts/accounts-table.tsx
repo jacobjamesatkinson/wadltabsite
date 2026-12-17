@@ -7,6 +7,7 @@ import { EntityDataTable } from "@/components/data-table/entity-data-table";
 import { Badge } from "@/components/ui/badge";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { AppRole } from "@/lib/permissions/types";
+import type { VenueOpt } from "./venue-select";
 import { ManageAccountButton } from "./account-forms";
 
 export type AccountRow = {
@@ -15,15 +16,17 @@ export type AccountRow = {
   email: string;
   status: string;
   rolesLabel: string;
-  roles: Array<{ id: string; role: AppRole; institutionId: string | null }>;
+  roles: Array<{ id: string; role: AppRole; institutionId: string | null; venueId: string | null }>;
 };
 
 export function AccountsTable({
   rows,
   institutions,
+  venues,
 }: {
   rows: AccountRow[];
   institutions: Array<{ id: string; name: string; shortName: string }>;
+  venues: VenueOpt[];
 }) {
   const trailingColumn: ColumnDef<DataTableFeatures, AccountRow> = {
     id: "actions",
@@ -41,6 +44,7 @@ export function AccountsTable({
             }}
             roles={u.roles}
             institutions={institutions}
+            venues={venues}
           />
           <DeleteButton
             confirmTitle={`Delete ${u.name}?`}
@@ -89,6 +93,9 @@ export function AccountsTable({
                     {role.role}
                     {role.institutionId
                       ? `:${institutions.find((i) => i.id === role.institutionId)?.shortName ?? "?"}`
+                      : ""}
+                    {role.venueId
+                      ? `:${venues.find((v) => v.id === role.venueId)?.name ?? "?"}`
                       : ""}
                   </Badge>
                 ))}

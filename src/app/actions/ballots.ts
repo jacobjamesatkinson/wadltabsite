@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { atomic, db } from "@/db";
 import {
   ballots,
   debates,
@@ -15,7 +15,7 @@ import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { toHundredths, validateBallot } from "@/lib/ballots/validate";
 import { createId } from "@/lib/id";
-import { hasPermission } from "@/lib/permissions";
+import { canReviewBallots, hasPermission } from "@/lib/permissions";
 import { recomputeTeamStats } from "@/lib/results/recompute";
 
 const speechSchema = z.object({
@@ -71,9 +71,9 @@ async function loadDebateContext(debateId: string) {
 /** Same gate as ballot entry: reviewers for any debate; adjudicators only when allocated. */
 async function assertCanEnterBallot(
   ctx: NonNullable<Awaited<ReturnType<typeof getAuthContext>>>,
-  debateId: string
+  debate: { id: string; venueId: string | null }
 ) {
-  const canReview = hasPermission(ctx, "ballots:review") || hasPermission(ctx, "results:manage");
+  const canReview = canReviewBallots(ctx, debate.venueId);
   if (!hasPermission(ctx, "ballots:submit") && !canReview) throw new Error("FORBIDDEN");
   if (canReview) return { canReview: true as const };
 
@@ -82,7 +82,7 @@ async function assertCanEnterBallot(
   });
   const assignment = profile
     ? await db.query.adjudicatorAssignments.findFirst({
-        where: (t, { and: a, eq: e }) => a(e(t.debateId, debateId), e(t.adjudicatorId, profile.id)),
+        where: (t, { and: a, eq: e }) => a(e(t.debateId, debate.id), e(t.adjudicatorId, profile.id)),
       })
     : null;
   if (!assignment) throw new Error("You are not allocated to this debate");
@@ -95,13 +95,13 @@ async function assertCanEnterBallot(
  * debates they are allocated to; admins/HA can enter for any debate and may
  * confirm in the same step.
  */
-export async function submitBallot(input: SubmitBallotInput) {
+export const submitBallot = atomic(async (input: SubmitBallotInput) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
 
   const data = submitSchema.parse(input);
   const { debate, round, config } = await loadDebateContext(data.debateId);
-  const { canReview } = await assertCanEnterBallot(ctx, debate.id);
+  const { canReview } = await assertCanEnterBallot(ctx, debate);
   // Ballots from reviewers never need review; adjudicator ballots wait for confirmation.
   const needsReview = !canReview;
 
@@ -183,19 +183,17 @@ export async function submitBallot(input: SubmitBallotInput) {
 
   revalidateResults(round.id);
   return { id, version, needsReview, confirmed: Boolean(data.confirm && canReview) };
-}
+});
 
 /** Confirm a ballot: it becomes the debate's result; other versions are discarded. */
-export async function confirmBallot(ballotId: string) {
+export const confirmBallot = atomic(async (ballotId: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
-  if (!hasPermission(ctx, "ballots:review") && !hasPermission(ctx, "results:manage")) {
-    throw new Error("FORBIDDEN");
-  }
   const ballot = await db.query.ballots.findFirst({ where: (t, { eq: e }) => e(t.id, ballotId) });
   if (!ballot) throw new Error("NOT_FOUND");
   if (ballot.discarded) throw new Error("This ballot was discarded");
   const { debate, round } = await loadDebateContext(ballot.debateId);
+  if (!canReviewBallots(ctx, debate.venueId)) throw new Error("FORBIDDEN");
 
   await db
     .update(ballots)
@@ -234,18 +232,16 @@ export async function confirmBallot(ballotId: string) {
   });
   revalidateResults(round.id);
   return { laterDrawWarning };
-}
+});
 
 /** Discard a ballot version. If it was the confirmed result, the debate reopens. */
-export async function discardBallot(ballotId: string, notes?: string) {
+export const discardBallot = atomic(async (ballotId: string, notes?: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
-  if (!hasPermission(ctx, "ballots:review") && !hasPermission(ctx, "results:manage")) {
-    throw new Error("FORBIDDEN");
-  }
   const ballot = await db.query.ballots.findFirst({ where: (t, { eq: e }) => e(t.id, ballotId) });
   if (!ballot) throw new Error("NOT_FOUND");
   const { debate, round } = await loadDebateContext(ballot.debateId);
+  if (!canReviewBallots(ctx, debate.venueId)) throw new Error("FORBIDDEN");
 
   const wasConfirmed = ballot.status === "accepted" && !ballot.discarded;
   await db
@@ -265,22 +261,22 @@ export async function discardBallot(ballotId: string, notes?: string) {
     details: { debateId: debate.id, wasConfirmed, notes },
   });
   revalidateResults(round.id);
-}
+});
 
 /**
  * Create a speaker on a team while entering a ballot. Allowed for anyone who
  * may submit a ballot for this debate (allocated adjudicator or reviewer).
  */
-export async function addSpeakerFromBallot(input: {
+export const addSpeakerFromBallot = atomic(async (input: {
   debateId: string;
   teamId: string;
   name: string;
-}) {
+}) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
 
   const { debate, round } = await loadDebateContext(input.debateId);
-  await assertCanEnterBallot(ctx, debate.id);
+  await assertCanEnterBallot(ctx, debate);
 
   if (input.teamId !== debate.affirmativeTeamId && input.teamId !== debate.negativeTeamId) {
     throw new Error("That team is not in this debate");
@@ -308,4 +304,4 @@ export async function addSpeakerFromBallot(input: {
   revalidatePath(`/admin/rounds/${round.id}/results`);
   revalidatePath(`/adjudicator/ballots/${debate.id}`);
   return { id, name: trimmed };
-}
+});

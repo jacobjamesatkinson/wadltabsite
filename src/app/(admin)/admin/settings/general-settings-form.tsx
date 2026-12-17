@@ -67,7 +67,7 @@ export function GenerateAllTeamLinksForm() {
         <h3 className="text-sm font-semibold">Team private URLs</h3>
         <p className="text-xs text-muted-foreground">
           Create a private team portal link for every team that does not already have one.
-          Existing links are left unchanged.
+          Existing links keep working, and any saved before encryption was added are encrypted.
         </p>
       </div>
       <Button

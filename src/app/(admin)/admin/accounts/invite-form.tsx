@@ -7,11 +7,14 @@ import { createInvitation } from "@/app/actions/invitations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { VenueSelect, type VenueOpt } from "./venue-select";
 
 export function InviteForm({
   institutions,
+  venues,
 }: {
   institutions: Array<{ id: string; name: string; shortName: string }>;
+  venues: VenueOpt[];
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -19,6 +22,7 @@ export function InviteForm({
     "coordinator"
   );
   const [institutionId, setInstitutionId] = useState(institutions[0]?.id ?? "");
+  const [venueId, setVenueId] = useState("");
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
 
   return (
@@ -31,6 +35,7 @@ export function InviteForm({
             email,
             role,
             institutionId: role === "coordinator" ? institutionId : undefined,
+            venueId: role === "head_adjudicator" ? venueId : undefined,
           });
           setInviteUrl(res.inviteUrl);
           await navigator.clipboard.writeText(res.inviteUrl);
@@ -80,6 +85,12 @@ export function InviteForm({
                 </option>
               ))}
             </select>
+          </div>
+        ) : null}
+        {role === "head_adjudicator" ? (
+          <div className="space-y-1 sm:col-span-2">
+            <Label>Venue</Label>
+            <VenueSelect venues={venues} value={venueId} onChange={setVenueId} />
           </div>
         ) : null}
       </div>

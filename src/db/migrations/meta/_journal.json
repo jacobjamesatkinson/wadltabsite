@@ -78,6 +78,13 @@
       "when": 1792263000000,
       "tag": "0010_division_sort_and_chip_color",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797510994516,
+      "tag": "0011_invitation_venue",
+      "breakpoints": true
     }
   ]
 }

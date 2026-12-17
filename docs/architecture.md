@@ -15,7 +15,7 @@
 
 1. **Local / testing (default):** `DATABASE_URL=pglite` stores data under `./data/pglite`.
 2. **Self-hosted:** `docker compose up` runs Postgres + app. Set `DATABASE_URL=postgresql://wadl:wadl@postgres:5432/wadl_tab`.
-3. **Vercel + Neon:** same codebase; set `DATABASE_URL` to the Neon connection string and deploy. No Docker-specific APIs in application code.
+3. **Azure:** same codebase; set `DATABASE_URL` to the managed Postgres connection string and deploy.
 
 ## Project layout
 
@@ -52,10 +52,4 @@ Authentication (Better Auth session) proves identity. Authorisation is separate:
 5. Allocate rooms × timeslots without double-booking
 6. Persist as draft `DrawVersion`; publish only if `hardViolations` is empty
 
-## Cutover to Vercel + Neon
-
-1. Create Neon database; copy connection string
-2. Set env: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, Google OAuth if used
-3. Run `npm run db:migrate` against Neon (from CI or locally)
-4. Optionally `npm run db:seed` to create the admin account (resets its password if it exists)
-5. Deploy the Next.js app to Vercel (`output: "standalone"` also supports container hosts)
+See [deployment](deployment.md) for hosting.

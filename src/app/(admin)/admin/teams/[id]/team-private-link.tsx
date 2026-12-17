@@ -12,9 +12,11 @@ import { Input } from "@/components/ui/input";
 export function TeamPrivateLink({
   teamId,
   initialUrl,
+  hasActiveLink,
 }: {
   teamId: string;
   initialUrl: string | null;
+  hasActiveLink: boolean;
 }) {
   const [url, setUrl] = useState(initialUrl);
   const [pending, startTransition] = useTransition();
@@ -45,10 +47,14 @@ export function TeamPrivateLink({
           </Button>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No private link yet.</p>
+        <p className="text-sm text-muted-foreground">
+          {hasActiveLink
+            ? "This team has a working link, but it can no longer be shown. Regenerate it to get a new one."
+            : "No private link yet."}
+        </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {!url ? (
+        {!url && !hasActiveLink ? (
           <Button
             type="button"
             size="sm"

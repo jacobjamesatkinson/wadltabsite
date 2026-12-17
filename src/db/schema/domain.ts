@@ -610,7 +610,7 @@ export const teamAccessTokens = pgTable("team_access_tokens", {
     .references(() => teams.id, { onDelete: "cascade" }),
   tokenHash: text("token_hash").notNull().unique(),
   tokenPrefix: text("token_prefix").notNull(),
-  /** Raw URL segment so admins can re-copy the link without regenerating. */
+  /** Encrypted URL segment (see lib/tokens) so admins can re-copy the link without regenerating. */
   accessToken: text("access_token").unique(),
   canEditSpeakers: boolean("can_edit_speakers").notNull().default(false),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
@@ -666,6 +666,8 @@ export const invitations = pgTable("invitations", {
   role: roleEnum("role").notNull(),
   institutionId: text("institution_id").references(() => institutions.id),
   competitionId: text("competition_id").references(() => competitions.id),
+  /** Limits a head adjudicator to one venue; null = every venue. */
+  venueId: text("venue_id"),
   tokenHash: text("token_hash").notNull().unique(),
   invitedBy: text("invited_by").references(() => user.id),
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),

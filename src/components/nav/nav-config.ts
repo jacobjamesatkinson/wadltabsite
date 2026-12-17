@@ -76,6 +76,12 @@ export const adminSetupNav: NavItem[] = [
     icon: "Clock",
     permission: "competitions:manage",
   },
+  {
+    title: "Postponements",
+    href: "/admin/postponements",
+    icon: "CalendarDays",
+    permission: "postponements:review",
+  },
 ];
 
 export const adminSettingsNav: NavItem[] = [

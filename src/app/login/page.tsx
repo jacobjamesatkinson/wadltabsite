@@ -3,13 +3,41 @@ export const runtime = "nodejs";
 
 import { redirect } from "next/navigation";
 import { getAuthContext, homePathFor } from "@/lib/auth/session";
+import { db } from "@/db";
+import { hashToken } from "@/lib/tokens";
+import { AcceptInviteForm } from "./accept-invite-form";
 import { LoginForm } from "./login-form";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ invite?: string | string[] }>;
+}) {
+  const { invite } = await searchParams;
+  if (typeof invite === "string") {
+    const invitation = await db.query.invitations.findFirst({
+      where: (t, { and, eq, gt, isNull }) =>
+        and(
+          eq(t.tokenHash, hashToken(invite)),
+          isNull(t.acceptedAt),
+          gt(t.expiresAt, new Date())
+        ),
+    });
+    if (invitation) return <AcceptInviteForm token={invite} email={invitation.email} />;
+  }
+
   const ctx = await getAuthContext();
   if (ctx?.status === "active") {
     const dest = homePathFor(ctx);
     if (dest) redirect(dest);
   }
-  return <LoginForm />;
+  return (
+    <LoginForm
+      notice={
+        invite
+          ? "This invitation has expired or was already used. Ask an admin for a new one."
+          : undefined
+      }
+    />
+  );
 }

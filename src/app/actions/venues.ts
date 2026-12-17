@@ -3,21 +3,27 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { atomic, db } from "@/db";
 import { rooms, venues } from "@/db/schema";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
-import { hasPermission, requirePermission } from "@/lib/permissions";
+import { requireAllVenues, requireVenue } from "@/lib/permissions";
 
-export async function createVenue(input: {
+async function roomVenueId(roomId: string) {
+  const room = await db.query.rooms.findFirst({ where: (t, { eq: e }) => e(t.id, roomId) });
+  if (!room) throw new Error("NOT_FOUND");
+  return room.venueId;
+}
+
+export const createVenue = atomic(async (input: {
   name: string;
   address?: string;
   rosterDay?: string | null;
-}) {
+}) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
-  requirePermission(ctx, "venues:manage");
+  requireAllVenues(ctx);
   const data = z
     .object({
       name: z.string().min(1),
@@ -42,18 +48,16 @@ export async function createVenue(input: {
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
   return { id };
-}
+});
 
-export async function createRoom(input: {
+export const createRoom = atomic(async (input: {
   venueId: string;
   identifier: string;
   capacity?: number;
-}) {
+}) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
-  if (!hasPermission(ctx, "venues:manage") && !hasPermission(ctx, "ha:venue_manage")) {
-    throw new Error("FORBIDDEN");
-  }
+  requireVenue(ctx, input.venueId);
   const data = z
     .object({
       venueId: z.string(),
@@ -78,9 +82,9 @@ export async function createRoom(input: {
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
   return { id };
-}
+});
 
-export async function updateVenue(
+export const updateVenue = atomic(async (
   id: string,
   input: {
     name: string;
@@ -88,10 +92,10 @@ export async function updateVenue(
     status?: string;
     rosterDay?: string | null;
   }
-) {
+) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
-  requirePermission(ctx, "venues:manage");
+  requireVenue(ctx, id);
   const data = z
     .object({
       name: z.string().min(1),
@@ -119,12 +123,12 @@ export async function updateVenue(
   });
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
-}
+});
 
-export async function deleteVenue(id: string) {
+export const deleteVenue = atomic(async (id: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
-  requirePermission(ctx, "venues:manage");
+  requireAllVenues(ctx);
   await db.delete(rooms).where(eq(rooms.venueId, id));
   await db.delete(venues).where(eq(venues.id, id));
   await writeAudit({
@@ -135,17 +139,15 @@ export async function deleteVenue(id: string) {
   });
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
-}
+});
 
-export async function updateRoom(
+export const updateRoom = atomic(async (
   roomId: string,
   input: { identifier: string; capacity?: number | null; available?: boolean }
-) {
+) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
-  if (!hasPermission(ctx, "venues:manage") && !hasPermission(ctx, "ha:venue_manage")) {
-    throw new Error("FORBIDDEN");
-  }
+  requireVenue(ctx, await roomVenueId(roomId));
   const data = z
     .object({
       identifier: z.string().min(1),
@@ -170,14 +172,12 @@ export async function updateRoom(
   });
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
-}
+});
 
-export async function deleteRoom(roomId: string) {
+export const deleteRoom = atomic(async (roomId: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
-  if (!hasPermission(ctx, "venues:manage") && !hasPermission(ctx, "ha:venue_manage")) {
-    throw new Error("FORBIDDEN");
-  }
+  requireVenue(ctx, await roomVenueId(roomId));
   await db.delete(rooms).where(eq(rooms.id, roomId));
   await writeAudit({
     actorId: ctx.userId,
@@ -187,4 +187,4 @@ export async function deleteRoom(roomId: string) {
   });
   revalidatePath("/admin/venues");
   revalidatePath("/ha/venues");
-}
+});

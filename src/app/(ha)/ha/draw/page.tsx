@@ -3,6 +3,8 @@ import { asc } from "drizzle-orm";
 import { db } from "@/db";
 import { rounds, venues } from "@/db/schema";
 import { AllocationGrid } from "@/app/(admin)/admin/rounds/[roundId]/adjudicators/allocation-grid";
+import { requireAuth } from "@/lib/auth/session";
+import { canManageVenue } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
 import { loadAllocationData } from "@/lib/adjudicators/load";
 import {
@@ -27,7 +29,9 @@ export default async function HaDrawPage({
     withDraw[withDraw.length - 1] ??
     null;
 
+  const ctx = await requireAuth();
   const data = active ? await loadAllocationData(active.id) : null;
+  if (data) data.venues = data.venues.filter((v) => canManageVenue(ctx, v.id));
   const venueRows = await db.select().from(venues);
   const venueMeta = new Map(venueRows.map((v) => [v.id, v]));
 

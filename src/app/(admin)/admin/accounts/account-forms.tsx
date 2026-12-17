@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { VenueSelect, type VenueOpt } from "./venue-select";
 import type { AppRole } from "@/lib/permissions/types";
 
 type InstitutionOpt = { id: string; name: string; shortName: string };
@@ -30,9 +31,17 @@ type RoleRow = {
   id: string;
   role: AppRole;
   institutionId: string | null;
+  venueId: string | null;
 };
 
-export function CreateAccountForm({ institutions }: { institutions: InstitutionOpt[] }) {
+export function CreateAccountForm({
+  institutions,
+  venues,
+}: {
+  institutions: InstitutionOpt[];
+  venues: VenueOpt[];
+}) {
+  const [venueId, setVenueId] = useState("");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -67,6 +76,7 @@ export function CreateAccountForm({ institutions }: { institutions: InstitutionO
                 password,
                 role,
                 institutionIds: role === "coordinator" ? institutionIds : [],
+                venueId: role === "head_adjudicator" ? venueId : null,
               });
               toast.success("Account created");
               setOpen(false);
@@ -135,6 +145,12 @@ export function CreateAccountForm({ institutions }: { institutions: InstitutionO
               </div>
             </div>
           ) : null}
+          {role === "head_adjudicator" ? (
+            <div className="space-y-1">
+              <Label>Venue</Label>
+              <VenueSelect venues={venues} value={venueId} onChange={setVenueId} />
+            </div>
+          ) : null}
           <Button type="submit" disabled={loading}>
             {loading ? "Creating…" : "Create"}
           </Button>
@@ -148,10 +164,12 @@ export function ManageAccountButton({
   accountUser,
   roles,
   institutions,
+  venues,
 }: {
   accountUser: { id: string; name: string; email: string; status: string };
   roles: RoleRow[];
   institutions: InstitutionOpt[];
+  venues: VenueOpt[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -159,6 +177,7 @@ export function ManageAccountButton({
   const [email, setEmail] = useState(accountUser.email);
   const [password, setPassword] = useState("");
   const [assignInstitutionId, setAssignInstitutionId] = useState(institutions[0]?.id ?? "");
+  const [addVenueId, setAddVenueId] = useState("");
   const [addRole, setAddRole] = useState<AppRole>("adjudicator");
   const [loading, setLoading] = useState(false);
 
@@ -314,6 +333,14 @@ export function ManageAccountButton({
                       {r.role === "coordinator"
                         ? ` · ${institutionName(r.institutionId)}`
                         : ""}
+                      {r.role === "head_adjudicator"
+                        ? ` · ${
+                            r.venueId
+                              ? venues.find((v) => v.id === r.venueId)?.name ??
+                                "Deleted venue"
+                              : "All venues"
+                          }`
+                        : ""}
                     </span>
                     <Button
                       type="button"
@@ -346,6 +373,13 @@ export function ManageAccountButton({
                 <option value="admin">Admin</option>
                 <option value="coordinator">Coordinator</option>
               </select>
+              {addRole === "head_adjudicator" ? (
+                <VenueSelect
+                  venues={venues}
+                  value={addVenueId}
+                  onChange={setAddVenueId}
+                />
+              ) : null}
               <Button
                 type="button"
                 size="sm"
@@ -362,7 +396,12 @@ export function ManageAccountButton({
                         assignInstitutionId
                       );
                     } else {
-                      await addUserRole(accountUser.id, addRole);
+                      await addUserRole(
+                        accountUser.id,
+                        addRole,
+                        undefined,
+                        addRole === "head_adjudicator" ? addVenueId : undefined
+                      );
                     }
                     toast.success("Role added");
                     router.refresh();

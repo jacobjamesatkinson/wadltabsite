@@ -45,7 +45,7 @@ Optimised where feasible; never violate hard constraints to satisfy them:
 
 ## Student access
 
-- Private URLs use unguessable tokens stored as SHA-256 hashes
+- Private URLs use unguessable tokens, looked up by SHA-256 hash and stored encrypted so admins can re-copy them
 - Links can be revoked and regenerated
 - `canEditSpeakers` is independent of draw view access
 - Speaker edits require confirmation in the UI

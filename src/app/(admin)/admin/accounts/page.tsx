@@ -8,12 +8,17 @@ import { AccountsTable } from "./accounts-table";
 import { InviteForm } from "./invite-form";
 
 export default async function AccountsPage() {
-  const [users, roles, invites, institutions] = await Promise.all([
+  const [users, roles, invites, institutions, venueRows] = await Promise.all([
     db.query.user.findMany(),
     db.query.userRoles.findMany(),
     db.query.invitations.findMany(),
     db.query.institutions.findMany(),
+    db.query.venues.findMany(),
   ]);
+  const venueOpts = venueRows
+    .map((v) => ({ id: v.id, name: v.name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const venueName = new Map(venueOpts.map((v) => [v.id, v.name]));
 
   const rolesByUser = new Map<string, typeof roles>();
   for (const r of roles) {
@@ -46,13 +51,14 @@ export default async function AccountsPage() {
                     r.institutionId
                       ? `:${institutionName.get(r.institutionId) ?? "?"}`
                       : ""
-                  }`
+                  }${r.venueId ? `:${venueName.get(r.venueId) ?? "?"}` : ""}`
               )
               .join(", "),
       roles: userRoles.map((r) => ({
         id: r.id,
         role: r.role as AppRole,
         institutionId: r.institutionId,
+        venueId: r.venueId,
       })),
     };
   });
@@ -62,9 +68,9 @@ export default async function AccountsPage() {
       <PageHeader
         title="Accounts and permissions"
         description="Create users, assign coordinators to institutions, and set passwords."
-        actions={<CreateAccountForm institutions={institutionOpts} />}
+        actions={<CreateAccountForm institutions={institutionOpts} venues={venueOpts} />}
       />
-      <InviteForm institutions={institutionOpts} />
+      <InviteForm institutions={institutionOpts} venues={venueOpts} />
       <section className="space-y-2">
         <h2 className="text-sm font-semibold">
           Pending invitations ({invites.filter((i) => !i.acceptedAt).length})
@@ -78,6 +84,9 @@ export default async function AccountsPage() {
                   {i.email} → {i.role}
                   {i.institutionId
                     ? ` · ${institutionName.get(i.institutionId) ?? i.institutionId}`
+                    : ""}
+                  {i.role === "head_adjudicator"
+                    ? ` · ${i.venueId ? venueName.get(i.venueId) ?? "Deleted venue" : "All venues"}`
                     : ""}{" "}
                   (expires {i.expiresAt.toISOString().slice(0, 10)})
                 </span>
@@ -90,7 +99,7 @@ export default async function AccountsPage() {
             ))}
         </ul>
       </section>
-      <AccountsTable rows={rows} institutions={institutionOpts} />
+      <AccountsTable rows={rows} institutions={institutionOpts} venues={venueOpts} />
     </div>
   );
 }

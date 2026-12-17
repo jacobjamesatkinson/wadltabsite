@@ -1,15 +1,26 @@
 import { db } from "@/db";
+import { requireAuth } from "@/lib/auth/session";
+import { canManageVenue } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
 import { LinkButton } from "@/components/link-button";
 import { SectionCards } from "@/components/section-cards";
 
 export default async function HaOverviewPage() {
-  const [venues, debates, ballots] = await Promise.all([
+  const ctx = await requireAuth();
+  const [allVenues, allDebates, ballots] = await Promise.all([
     db.query.venues.findMany(),
     db.query.debates.findMany(),
     db.query.ballots.findMany(),
   ]);
-  const pending = ballots.filter((b) => b.needsReview || b.status === "submitted");
+  const venues = allVenues.filter((v) => canManageVenue(ctx, v.id));
+  const debates = allDebates.filter((d) => canManageVenue(ctx, d.venueId));
+  const debateIds = new Set(debates.map((d) => d.id));
+  const pending = ballots.filter(
+    (b) =>
+      debateIds.has(b.debateId) &&
+      !b.discarded &&
+      (b.needsReview || b.status === "submitted")
+  );
 
   return (
     <div className="space-y-6">

@@ -2,13 +2,6 @@
   "name": "wadl-tab-site",
   "version": "0.1.0",
   "private": true,
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild",
-      "unrs-resolver"
-    ],
-    "verifyDepsBeforeRun": false
-  },
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",

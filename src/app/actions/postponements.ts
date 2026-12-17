@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { atomic, db } from "@/db";
 import { postponementRequests } from "@/db/schema";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
@@ -14,7 +14,7 @@ import {
   requirePermission,
 } from "@/lib/permissions";
 
-export async function requestPostponement(debateId: string, reason: string) {
+export const requestPostponement = atomic(async (debateId: string, reason: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "postponements:request");
@@ -56,27 +56,39 @@ export async function requestPostponement(debateId: string, reason: string) {
     details: data,
   });
   revalidatePath("/coordinator/postponements");
+  revalidatePath("/admin/postponements");
   return { id };
-}
+});
 
-export async function decidePostponement(
+export const decidePostponement = atomic(async (
   id: string,
   status: "approved" | "rejected",
   notes?: string
-) {
+) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "postponements:review");
 
-  await db
+  const data = z
+    .object({
+      status: z.enum(["approved", "rejected"]),
+      notes: z.string().trim().max(1000).optional(),
+    })
+    .parse({ status, notes });
+
+  const decided = await db
     .update(postponementRequests)
     .set({
-      status,
-      decisionNotes: notes,
+      status: data.status,
+      decisionNotes: data.notes || null,
       decidedBy: ctx.userId,
       decidedAt: new Date(),
     })
-    .where(eq(postponementRequests.id, id));
+    .where(
+      and(eq(postponementRequests.id, id), eq(postponementRequests.status, "pending"))
+    )
+    .returning();
+  if (decided.length === 0) throw new Error("This request was already decided");
 
   // Does NOT auto-mutate the draw — admin must adjust manually
   await writeAudit({
@@ -84,8 +96,8 @@ export async function decidePostponement(
     action: "postponement.decide",
     entityType: "postponement_request",
     entityId: id,
-    details: { status, notes },
+    details: data,
   });
   revalidatePath("/coordinator/postponements");
-  revalidatePath("/admin/rounds", "layout");
-}
+  revalidatePath("/admin/postponements");
+});

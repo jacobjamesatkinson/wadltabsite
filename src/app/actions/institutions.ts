@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/db";
+import { atomic, db } from "@/db";
 import { institutions } from "@/db/schema";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
@@ -15,7 +15,7 @@ const schema = z.object({
   shortName: z.string().min(1).max(32),
 });
 
-export async function createInstitution(input: z.infer<typeof schema>) {
+export const createInstitution = atomic(async (input: z.infer<typeof schema>) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "institutions:manage");
@@ -36,12 +36,12 @@ export async function createInstitution(input: z.infer<typeof schema>) {
   });
   revalidatePath("/admin/institutions");
   return { id };
-}
+});
 
-export async function updateInstitution(
+export const updateInstitution = atomic(async (
   id: string,
   input: z.infer<typeof schema> & { status?: string }
-) {
+) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "institutions:manage");
@@ -65,9 +65,9 @@ export async function updateInstitution(
   });
   revalidatePath("/admin/institutions");
   revalidatePath(`/admin/institutions/${id}`);
-}
+});
 
-export async function archiveInstitution(id: string) {
+export const archiveInstitution = atomic(async (id: string) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "institutions:manage");
@@ -84,9 +84,9 @@ export async function archiveInstitution(id: string) {
   });
   revalidatePath("/admin/institutions");
   revalidatePath(`/admin/institutions/${id}`);
-}
+});
 
-export async function deleteInstitutions(ids: string[]) {
+export const deleteInstitutions = atomic(async (ids: string[]) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new Error("UNAUTHORIZED");
   requirePermission(ctx, "institutions:manage");
@@ -120,4 +120,4 @@ export async function deleteInstitutions(ids: string[]) {
   }
   revalidatePath("/admin/institutions");
   return { deleted: unique.length };
-}
+});

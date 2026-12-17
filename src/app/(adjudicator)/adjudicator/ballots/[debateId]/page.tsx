@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { requireAuth } from "@/lib/auth/session";
 import { loadBallotDebate } from "@/lib/ballots/load";
-import { hasPermission } from "@/lib/permissions";
+import { canReviewBallots } from "@/lib/permissions";
 
 export default async function AdjudicatorBallotPage({
   params,
@@ -21,7 +21,7 @@ export default async function AdjudicatorBallotPage({
   const debate = await loadBallotDebate(debateId);
   if (!debate) notFound();
 
-  const canReview = hasPermission(ctx, "ballots:review") || hasPermission(ctx, "results:manage");
+  const canReview = canReviewBallots(ctx, debate.venueId);
   const allocated = profile ? debate.adjudicators.some((a) => a.id === profile.id) : false;
   if (!allocated && !canReview) notFound();
 

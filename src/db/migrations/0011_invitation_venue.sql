@@ -1,0 +1,1 @@
+ALTER TABLE "invitations" ADD COLUMN "venue_id" text;
