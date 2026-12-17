@@ -14,7 +14,7 @@ import {
   user,
 } from "@/db/schema";
 import { action, UserError } from "@/lib/action";
-import { getAuthContext } from "@/lib/auth/session";
+import { getAuthContext, requirePerm } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
 import { hasPermission, requirePermission } from "@/lib/permissions";
 
@@ -170,6 +170,9 @@ export async function loadRoundAvailability(roundId: string): Promise<{
   rooms: AvailabilityItem[];
   adjudicators: AvailabilityItem[];
 }> {
+  // Exported here, so callable by anyone; the admin layout's check does not cover it.
+  await requirePerm("draws:manage");
+
   const [teamRows, roomRows, adjRows, users, teamAvail, roomAvail, adjAvail] =
     await Promise.all([
       db.select().from(teams).where(eq(teams.status, "active")),
