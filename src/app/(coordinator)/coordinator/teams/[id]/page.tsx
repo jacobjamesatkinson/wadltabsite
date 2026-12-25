@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { speakers } from "@/db/schema";
 import { SpeakersManager } from "@/app/(admin)/admin/teams/[id]/speakers-manager";
+import { PageCrumb } from "@/components/layout/breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { requireAuth } from "@/lib/auth/session";
 import { canAccessInstitution } from "@/lib/permissions";
@@ -32,13 +33,14 @@ export default async function CoordinatorTeamSpeakersPage({
 
   return (
     <div className="space-y-6">
+      <PageCrumb label={formatTeamDisplayName(team, institution)} />
       <PageHeader
         title={formatTeamDisplayName(team, institution)}
         description="Edit the speaker list for this team"
         actions={<LinkButton href="/coordinator/teams">Back to teams</LinkButton>}
       />
       <section className="max-w-xl space-y-3">
-        <h2 className="text-sm font-semibold">Speakers</h2>
+        <h2 className="text-base font-semibold">Speakers</h2>
         <SpeakersManager
           teamId={team.id}
           speakers={speakerRows.map((s) => ({ id: s.id, name: s.name }))}

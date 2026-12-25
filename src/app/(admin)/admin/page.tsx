@@ -2,7 +2,8 @@ import { StaticTable } from "@/components/static-table";
 import { db } from "@/db";
 import { PageHeader } from "@/components/page-header";
 import { LinkButton } from "@/components/link-button";
-import { SectionCards } from "@/components/section-cards";
+import { StatStrip } from "@/components/stat-strip";
+import { StatusTag } from "@/components/status-tag";
 import { ensureSiteCompetition, getSiteRounds } from "@/lib/competition";
 
 export default async function AdminOverviewPage() {
@@ -20,7 +21,7 @@ export default async function AdminOverviewPage() {
     <div className="space-y-6">
       <PageHeader
         title="Overview"
-        description={`${competition.name} · ${competition.season}`}
+        description={`${competition.name} ${competition.season}`}
         actions={
           firstRound ? (
             <LinkButton type="primary" href={`/admin/rounds/${firstRound.id}/availability`}>
@@ -33,42 +34,25 @@ export default async function AdminOverviewPage() {
           )
         }
       />
-      <SectionCards
-        cards={[
-          {
-            label: "Competition",
-            value: competition.name,
-            hint: competition.status,
-          },
-          {
-            label: "Institutions",
-            value: institutionCount,
-            hint: "Participating schools",
-          },
-          {
-            label: "Teams",
-            value: teamCount,
-            hint: "Registered for this competition",
-          },
-          {
-            label: "Draft draws",
-            value: draftRounds.length,
-            badge: draftRounds.length > 0 ? "Needs review" : "Clear",
-            hint: `${rounds.length} rounds total`,
-          },
+      <StatStrip
+        items={[
+          { label: "Institutions", value: institutionCount },
+          { label: "Teams", value: teamCount },
+          { label: "Rounds", value: rounds.length },
+          { label: "Draft draws", value: draftRounds.length, warn: draftRounds.length > 0 },
         ]}
       />
       <div className="space-y-3">
-        <h2 className="text-sm font-semibold">Rounds</h2>
+        <h2 className="text-lg font-semibold">Rounds</h2>
         <StaticTable
           ariaLabel="Rounds"
-          emptyText="No rounds yet — add them under the Rounds menu"
-          columns={[{ title: "Round" }, { title: "Draw status" }, { title: "Open", align: "end" }]}
+          emptyText="No rounds yet. Add one on the Rounds page."
+          columns={[{ title: "Round" }, { title: "Draw status" }, { title: "Actions", align: "end" }]}
           rows={rounds.map((r) => ({
             key: r.id,
             cells: [
               r.name,
-              r.drawStatus,
+              <StatusTag key="status" status={r.drawStatus} label={r.drawStatus === "none" ? "No draw" : undefined} />,
               <LinkButton key="open" href={`/admin/rounds/${r.id}/availability`} size="small">
                 Availability
               </LinkButton>,

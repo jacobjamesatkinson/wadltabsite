@@ -36,7 +36,7 @@ export default async function TimeslotsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Timeslots"
-        description={`Debate start times for ${competition.name} — assigned to teams and used on public draws`}
+        description={"Debate start times. Each team is assigned one, and it appears on the public draw."}
       />
       <TimeslotsManager competitionId={competition.id} timeslots={timeslots} />
     </div>

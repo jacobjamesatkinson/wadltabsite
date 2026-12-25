@@ -27,12 +27,12 @@ export function allocateBye(
   );
   const chosen = tied.length > 1 ? tied[Math.floor(rng() * tied.length)]! : lowest;
 
-  const where = `${labels.venue} · ${labels.timeslot} · ${labels.division}`;
+  const where = `${labels.venue}, ${labels.timeslot}, ${labels.division}`;
   if (chosen.byes > 0) {
     issues.push({
       code: "second_bye",
       severity: "warning",
-      message: `${chosen.name} receives a second bye (${where}) — every team in this group has already had one`,
+      message: `${chosen.name} receives a second bye (${where}) because every team in this group has already had one`,
       teamIds: [chosen.id],
       ...key,
     });

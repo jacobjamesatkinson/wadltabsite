@@ -46,9 +46,9 @@ function ResultMark({ cell }: { cell: RoundResultCell }) {
         aria-label={label}
         icon={
           won ? (
-            <ArrowUpOutlined className="text-emerald-700!" />
+            <ArrowUpOutlined className="text-success!" />
           ) : (
-            <ArrowDownOutlined className="text-red-700!" />
+            <ArrowDownOutlined className="text-destructive!" />
           )
         }
       />

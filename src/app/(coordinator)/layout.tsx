@@ -12,7 +12,7 @@ export default async function CoordinatorLayout({
 }) {
   const ctx = await requirePerm("teams:view_own");
   return (
-    <AppShell ctx={ctx} items={coordinatorNav} title="Coordinator">
+    <AppShell ctx={ctx} items={coordinatorNav}>
       {children}
     </AppShell>
   );

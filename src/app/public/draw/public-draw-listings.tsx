@@ -119,15 +119,15 @@ export function PublicDrawListings({
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-xl font-semibold tracking-tight">
+              <h1 className="text-xl font-bold">
                 {activeRoundMeta?.name ?? "Draw"}
               </h1>
               <p className="text-sm text-muted-foreground">
-                {lockedInstitutions?.length ? `${lockedInstitutions.join(", ")} · ` : ""}
+                {lockedInstitutions?.length ? `${lockedInstitutions.join(", ")}: ` : ""}
                 {view === "venue"
-                  ? `All divisions · ${roundRows.length} debate${roundRows.length === 1 ? "" : "s"}`
+                  ? `All divisions, ${roundRows.length} debate${roundRows.length === 1 ? "" : "s"}`
                   : activeDivision
-                    ? `${activeDivision.name} · ${activeDivision.rows.length} debate${activeDivision.rows.length === 1 ? "" : "s"}`
+                    ? `${activeDivision.name}, ${activeDivision.rows.length} debate${activeDivision.rows.length === 1 ? "" : "s"}`
                     : "Select a division to view its draw"}
               </p>
             </div>

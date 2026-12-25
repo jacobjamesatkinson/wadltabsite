@@ -31,7 +31,7 @@ export function AcceptInviteForm({ token, email }: { token: string; email: strin
   }
 
   return (
-    <main className="flex min-h-[calc(100vh-3.5rem-1px)] items-center justify-center bg-muted px-4 py-8">
+    <main className="flex min-h-[calc(100vh-3.5rem)] items-start justify-center px-4 py-16">
       <Card className="w-full max-w-sm">
         <div className="space-y-6">
           <div className="space-y-1">

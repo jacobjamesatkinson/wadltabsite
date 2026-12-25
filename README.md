@@ -53,6 +53,7 @@ DATABASE_URL=postgresql://wadl:wadl@localhost:5432/wadl_tab npm run db:setup
 ## Docs
 
 - [Architecture](docs/architecture.md)
+- [Design system](docs/design-system.md)
 - [Competition policies](docs/competition-policies.md)
 - [Deployment](docs/deployment.md)
 

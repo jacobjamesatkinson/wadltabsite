@@ -66,7 +66,6 @@ export function GenerateAllTeamLinksForm() {
           links keep working, and any saved before encryption was added are encrypted.
         </p>
         <Button
-          type="primary"
           disabled={pending}
           onClick={() => {
             startTransition(async () => {

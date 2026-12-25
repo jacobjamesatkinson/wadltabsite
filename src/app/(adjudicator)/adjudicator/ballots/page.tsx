@@ -45,7 +45,7 @@ export default async function AdjudicatorBallotsPage() {
         description="Enter the result for each debate you adjudicated. The tab team confirms it."
       />
       <Card styles={{ body: { padding: 0 } }}>
-        <ul className="divide-y">
+        <ul>
           {visible.length === 0 ? (
             <li className="px-4 py-3 text-sm text-muted-foreground">
               No debates to enter ballots for.
@@ -76,7 +76,7 @@ export default async function AdjudicatorBallotsPage() {
                     </LinkButton>
                   </>
                 ) : (
-                  <LinkButton type="primary" size="small" href={`/adjudicator/ballots/${d.id}`}>
+                  <LinkButton size="small" href={`/adjudicator/ballots/${d.id}`}>
                     Enter ballot
                   </LinkButton>
                 )}

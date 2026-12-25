@@ -3,12 +3,12 @@ import type { DebateFlag } from "@/db/schema";
 import { cn } from "@/lib/utils";
 
 const FLAG_META: Record<DebateFlag, { label: string; color: string }> = {
-  pullup: { label: "Pull-up", color: "blue" },
-  rematch: { label: "Rematch", color: "gold" },
-  same_institution: { label: "Same school", color: "gold" },
-  one_up_one_down: { label: "1u1d", color: "purple" },
+  pullup: { label: "Pull-up", color: "default" },
+  rematch: { label: "Rematch", color: "warning" },
+  same_institution: { label: "Same school", color: "warning" },
+  one_up_one_down: { label: "1u1d", color: "default" },
   manual: { label: "Edited", color: "default" },
-  bubble: { label: "Intermediate", color: "blue" },
+  bubble: { label: "Intermediate", color: "default" },
 };
 
 export function DrawFlags({ flags, className }: { flags: DebateFlag[]; className?: string }) {

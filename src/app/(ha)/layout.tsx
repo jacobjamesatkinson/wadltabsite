@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export default async function HaLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requirePerm("ha:venue_manage");
   return (
-    <AppShell ctx={ctx} items={haNav} title="Head adjudicator">
+    <AppShell ctx={ctx} items={haNav}>
       {children}
     </AppShell>
   );

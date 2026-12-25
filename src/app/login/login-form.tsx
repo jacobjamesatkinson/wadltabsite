@@ -27,13 +27,10 @@ export function LoginForm({ notice }: { notice?: string }) {
   }
 
   return (
-    <main className="flex min-h-[calc(100vh-3.5rem-1px)] items-center justify-center bg-muted px-4 py-8">
+    <main className="flex min-h-[calc(100vh-3.5rem)] items-start justify-center px-4 py-16">
       <Card className="w-full max-w-sm">
         <div className="space-y-6">
-          <div className="space-y-1">
-            <h1 className="text-xl font-semibold">Sign in</h1>
-            <p className="text-sm text-muted-foreground">Access your WADL Tab workspace</p>
-          </div>
+          <h1 className="text-xl font-bold">Sign in to WADL Tab</h1>
           {notice ? <Alert type="error" showIcon title={notice} /> : null}
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-1">

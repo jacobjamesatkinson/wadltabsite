@@ -1,24 +1,17 @@
 import { ShellFrame } from "@/components/layout/shell-frame";
-import type { ClientNavItem } from "@/components/nav/nav-config";
+import type { NavItem } from "@/components/nav/nav-config";
 
 export function TeamPortalShell({
-  title,
   items,
   teamLabel,
   children,
 }: {
-  title: string;
-  items: ClientNavItem[];
+  items: NavItem[];
   teamLabel: string;
   children: React.ReactNode;
 }) {
   return (
-    <ShellFrame
-      title={title}
-      items={items}
-      user={{ name: teamLabel, email: "Private team link" }}
-      showAuthActions={false}
-    >
+    <ShellFrame crumbRoot={teamLabel} items={items}>
       {children}
     </ShellFrame>
   );

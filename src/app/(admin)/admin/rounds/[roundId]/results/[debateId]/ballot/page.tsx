@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BallotForm } from "@/components/ballots/ballot-form";
 import { BallotHistory } from "@/components/ballots/ballot-history";
+import { PageCrumb } from "@/components/layout/breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { requireAuth } from "@/lib/auth/session";
 import { loadBallotDebate } from "@/lib/ballots/load";
@@ -24,10 +25,11 @@ export default async function AdminBallotPage({
 
   return (
     <div className="space-y-6">
+      <PageCrumb label="Ballot" />
       <RoundStepNav roundId={roundId} roundName={debate.roundName} current="results" />
       <PageHeader
         title={`${debate.affirmative?.name ?? "—"} v ${debate.negative?.name ?? "—"}`}
-        description={`${debate.venue} · ${debate.timeslot} · Room ${debate.room}${debate.adjudicators.length ? ` · ${debate.adjudicators.map((a) => a.name).join(", ")}` : ""}`}
+        description={`${debate.venue}, ${debate.timeslot}, room ${debate.room}${debate.adjudicators.length ? `, ${debate.adjudicators.map((a) => a.name).join(", ")}` : ""}`}
         actions={<LinkButton href={returnTo}>Back to results</LinkButton>}
       />
 

@@ -9,6 +9,7 @@ import {
   updateCompetitionTimeslot,
 } from "@/app/actions/timeslots";
 import { DeleteButton } from "@/components/delete-button";
+import { EditIconButton } from "@/components/row-actions";
 import { StaticTable } from "@/components/static-table";
 import { unwrap } from "@/lib/action";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
@@ -128,20 +129,20 @@ export function TimeslotsManager({
               </div>
             ) : (
               <div className="flex justify-end gap-2">
-                <Button
-                  size="small"
+                <EditIconButton
+                  label={`Edit ${formatTimeslotTime(slot.startsAt)}`}
                   onClick={() => {
                     setEditingId(slot.id);
                     setEditStartsAt(slot.startsAt);
                   }}
-                >
-                  Edit
-                </Button>
+                />
                 <DeleteButton
+                  iconOnly
+                  label={`Delete ${formatTimeslotTime(slot.startsAt)}`}
                   confirmTitle={`Delete ${formatTimeslotTime(slot.startsAt)}?`}
                   confirmDescription={
                     slot.teamCount > 0
-                      ? "Reassign teams first — this timeslot is still in use."
+                      ? "This timeslot is still in use. Reassign its teams first."
                       : "This cannot be undone."
                   }
                   onDelete={async () => {

@@ -1,4 +1,4 @@
-import { Tag } from "@/components/antd";
+import { StatusTag } from "@/components/status-tag";
 import { PageHeader } from "@/components/page-header";
 import { StaticTable } from "@/components/static-table";
 import { loadTeamPortal, loadTeamPortalResults } from "@/lib/team-portal/load";
@@ -16,7 +16,7 @@ export default async function TeamPortalResultsPage({
     <div className="space-y-6">
       <PageHeader
         title="Results"
-        description={`${ctx.displayName} · ${ctx.team.wins}–${ctx.team.losses}`}
+        description={`${ctx.displayName}, record ${ctx.team.wins}–${ctx.team.losses}`}
       />
       <StaticTable
         ariaLabel="Your results"
@@ -32,7 +32,7 @@ export default async function TeamPortalResultsPage({
           cells: [
             row.roundName,
             row.opponent,
-            row.outcome === "won" ? <Tag color="success">Won</Tag> : <Tag color="error">Lost</Tag>,
+            <StatusTag key="outcome" status={row.outcome} />,
             row.margin ?? "—",
           ],
         }))}

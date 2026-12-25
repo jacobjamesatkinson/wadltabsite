@@ -2,14 +2,13 @@
 
 import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CheckOutlined, ClockCircleOutlined, MinusOutlined } from "@ant-design/icons";
 import { BallotReviewActions } from "@/app/(admin)/admin/results/ballot-review-actions";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
 import { DivisionChip } from "@/components/division-chip";
+import { StatusTag } from "@/components/status-tag";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import { cn } from "@/lib/utils";
 
 export type HaBallotRow = {
   id: string;
@@ -29,12 +28,6 @@ export type HaBallotRow = {
   score: string;
   enteredBy: string;
   ballotId: string | null;
-};
-
-const STATUS_LABEL: Record<HaBallotRow["status"], string> = {
-  none: "No ballot",
-  unconfirmed: "Unconfirmed",
-  confirmed: "Confirmed",
 };
 
 function uniqueOptions(values: string[]) {
@@ -82,14 +75,7 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
           const s = row.original.status;
           return (
             <span className="inline-flex items-center gap-1.5 text-xs">
-              {s === "confirmed" ? (
-                <CheckOutlined className="text-emerald-600" />
-              ) : s === "unconfirmed" ? (
-                <ClockCircleOutlined className="text-amber-600" />
-              ) : (
-                <MinusOutlined className="text-muted-foreground" />
-              )}
-              <span className={cn(s === "none" && "text-muted-foreground")}>{STATUS_LABEL[s]}</span>
+              <StatusTag status={s} label={s === "none" ? "No ballot" : undefined} />
               {row.original.version ? (
                 <span className="text-muted-foreground">v{row.original.version}</span>
               ) : null}
@@ -218,7 +204,7 @@ export function HaBallotsTable({ data }: { data: HaBallotRow[] }) {
       },
       {
         id: "actions",
-        header: () => <span className="sr-only">Actions</span>,
+        header: "Actions",
         cell: ({ row }) =>
           row.original.incomplete ? (
             <span className="text-xs text-destructive">Fix matchup</span>

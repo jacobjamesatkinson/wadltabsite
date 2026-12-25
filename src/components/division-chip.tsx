@@ -17,7 +17,7 @@ export function chipLabelColor(hex: string | null | undefined): string {
   const b = parseInt(full.slice(4, 6), 16);
   if ([r, g, b].some((n) => Number.isNaN(n))) return "#fff";
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.55 ? "#111827" : "#ffffff";
+  return luminance > 0.55 ? "#1f1d14" : "#ffffff";
 }
 
 export function DivisionChip({ name, color }: { name: string; color?: string | null }) {
@@ -26,7 +26,7 @@ export function DivisionChip({ name, color }: { name: string; color?: string | n
   }
   return (
     <Tag
-      className="me-0! font-medium"
+      className="me-0! py-px! leading-4!"
       style={
         color
           ? {

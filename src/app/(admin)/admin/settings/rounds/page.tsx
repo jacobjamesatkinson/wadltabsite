@@ -14,7 +14,7 @@ export default async function ManageRoundsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Manage Rounds" />
+      <PageHeader title="Rounds" />
       <RoundsManager
         competitionId={competition.id}
         rounds={scoped.map((r) => ({

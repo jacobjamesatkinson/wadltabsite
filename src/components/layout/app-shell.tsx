@@ -1,36 +1,38 @@
 import { ShellFrame } from "@/components/layout/shell-frame";
-import type { ClientNavItem, NavItem, RoundNavItem } from "@/components/nav/nav-config";
+import { isNavGroup, type NavEntry, type RoundNavItem } from "@/components/nav/nav-config";
 import { hasPermission } from "@/lib/permissions";
 import type { AuthContext } from "@/lib/permissions/types";
 
-function toClientItems(items: NavItem[], ctx: AuthContext): ClientNavItem[] {
-  return items
-    .filter((item) => !item.permission || hasPermission(ctx, item.permission))
-    .map(({ title, href, icon }) => ({ title, href, icon }));
+/** Leaves out pages this person cannot open, and groups left empty by that. */
+function visibleItems(entries: NavEntry[], ctx: AuthContext): NavEntry[] {
+  return entries.flatMap((entry): NavEntry[] => {
+    if (!isNavGroup(entry)) {
+      return !entry.permission || hasPermission(ctx, entry.permission) ? [entry] : [];
+    }
+    const children = entry.children.filter(
+      (item) => !item.permission || hasPermission(ctx, item.permission)
+    );
+    return children.length > 0 ? [{ ...entry, children }] : [];
+  });
 }
 
 export function AppShell({
   ctx,
   items,
   rounds,
-  settingsItems,
-  title,
   children,
 }: {
   ctx: AuthContext;
-  items: NavItem[];
+  items: NavEntry[];
   rounds?: RoundNavItem[];
-  settingsItems?: NavItem[];
-  title: string;
   children: React.ReactNode;
 }) {
   return (
     <ShellFrame
-      title={title}
-      items={toClientItems(items, ctx)}
+      items={visibleItems(items, ctx)}
       rounds={rounds}
-      settingsItems={settingsItems && toClientItems(settingsItems, ctx)}
       user={{ name: ctx.name, email: ctx.email }}
+      search={hasPermission(ctx, "admin:manage")}
     >
       {children}
     </ShellFrame>

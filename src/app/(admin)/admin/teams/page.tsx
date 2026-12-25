@@ -39,38 +39,23 @@ export default async function TeamsPage() {
     speakerCount.set(s.teamId, (speakerCount.get(s.teamId) ?? 0) + 1);
   }
 
+  const formOptions = {
+    competitionId: competition.id,
+    institutions: institutions.map((i) => ({ id: i.id, name: i.name, shortName: i.shortName })),
+    divisions: [...divisions]
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+      .map((d) => ({ id: d.id, name: d.name })),
+    venues: venues.map((v) => ({ id: v.id, name: v.name })),
+    timeslots: [...timeslots]
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .map((t) => ({ id: t.id, startsAt: t.startsAt })),
+  };
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Teams"
-        actions={
-          <TeamForm
-            competitionId={competition.id}
-            institutions={institutions.map((i) => ({
-              id: i.id,
-              name: i.name,
-              shortName: i.shortName,
-            }))}
-            divisions={[...divisions]
-              .sort(
-                (a, b) =>
-                  a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
-              )
-              .map((d) => ({
-                id: d.id,
-                name: d.name,
-              }))}
-            venues={venues.map((v) => ({ id: v.id, name: v.name }))}
-            timeslots={[...timeslots]
-              .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-              .map((t) => ({
-                id: t.id,
-                startsAt: t.startsAt,
-              }))}
-          />
-        }
-      />
+      <PageHeader title="Teams" actions={<TeamForm {...formOptions} />} />
       <TeamsTable
+        formOptions={formOptions}
         rows={teamRows
           .map((t) => {
             const inst = t.institutionId ? instMap.get(t.institutionId) : null;
@@ -97,6 +82,17 @@ export default async function TeamsPage() {
               record: `${t.wins}–${t.losses}`,
               speakers: speakerCount.get(t.id) ?? 0,
               status: t.status,
+              team: {
+                id: t.id,
+                competitionId: t.competitionId,
+                institutionId: t.institutionId,
+                divisionId: t.divisionId,
+                venueId: t.venueId,
+                timeslotId: t.timeslotId,
+                name: t.name,
+                identifier: t.identifier,
+                status: t.status,
+              },
             };
           })
           .sort((a, b) => compareTeamNames(a.name, b.name))}

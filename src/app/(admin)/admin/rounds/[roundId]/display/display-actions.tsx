@@ -58,7 +58,7 @@ export function DisplayActions({
           >
             {pending ? "Working…" : "Unrelease draw"}
           </Button>
-          <LinkButton danger href={`/admin/rounds/${roundId}/draw/delete`}>
+          <LinkButton href={`/admin/rounds/${roundId}/draw/delete`}>
             Delete draw
           </LinkButton>
         </div>

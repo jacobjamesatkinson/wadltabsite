@@ -39,7 +39,6 @@ export default async function InstitutionsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Institutions"
-        description="Schools and organisations in this competition"
         actions={<InstitutionForm />}
       />
       <InstitutionsTable

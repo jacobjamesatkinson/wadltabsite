@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { IBM_Plex_Sans, Roboto } from "next/font/google";
 import { Providers } from "@/components/providers";
-import { SiteTopBar } from "@/components/site-top-bar";
 import { ensureDbReady } from "@/db";
 import { ensureSiteCompetition } from "@/lib/competition";
 import "./globals.css";
@@ -8,9 +8,16 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+const plex = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex",
+});
+const roboto = Roboto({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-roboto" });
+
 export const metadata: Metadata = {
-  title: "WADL Tab — Competition Management",
-  description: "Western Australian Debating League competition management and tabulation system",
+  title: "WADL Tab",
+  description: "Draws, results and team records for the Western Australian Debating League",
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },
@@ -29,10 +36,9 @@ export default async function RootLayout({
   await ensureSiteCompetition();
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${plex.variable} ${roboto.variable}`} suppressHydrationWarning>
       <body suppressHydrationWarning>
         <Providers>
-          <SiteTopBar />
           {children}
         </Providers>
       </body>

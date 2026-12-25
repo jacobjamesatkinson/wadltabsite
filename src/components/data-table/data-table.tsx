@@ -33,7 +33,7 @@ export function DataTable<TData extends RowData>({
 }) {
   const { md } = Grid.useBreakpoint();
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3 rounded-lg bg-white p-4">
       {children}
       <table.Subscribe
         selector={(state) => ({
@@ -44,7 +44,6 @@ export function DataTable<TData extends RowData>({
       >
         {({ rowSelection, sorting }) => (
           <Table<Row<DataTableFeatures, TData>>
-            bordered
             size="medium"
             aria-label={ariaLabel}
             rowKey="id"
@@ -58,6 +57,7 @@ export function DataTable<TData extends RowData>({
               return {
                 key: column.id,
                 title: <FlexRender header={header} />,
+                align: column.id === "actions" ? ("end" as const) : undefined,
                 // Keep row buttons in view while a wide table scrolls; phones are too narrow for it.
                 fixed: md && column.id === "actions" ? "end" : undefined,
                 // `multiple` keeps existing sorts when another header is clicked.
@@ -127,10 +127,10 @@ function TablePagination<TData extends RowData>({
       {({ pagination, selected, visibleSelected }) => (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span role="status" className="text-sm text-muted-foreground">
-            {selectable
-              ? `${selected} ${selected === 1 ? "row" : "rows"} selected${
-                  selected > visibleSelected ? ` (${selected - visibleSelected} not shown)` : ""
-                }.`
+            {selectable && selected > visibleSelected
+              ? `${selected - visibleSelected} selected ${
+                  selected - visibleSelected === 1 ? "row is" : "rows are"
+                } hidden by the current page or filter.`
               : null}
           </span>
           <Pagination

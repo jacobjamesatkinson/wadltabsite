@@ -114,7 +114,7 @@ export function VenueForm({
               ]}
             />
             <p className="text-xs text-muted-foreground">
-              Two-week roster relative to each round&apos;s Monday start — e.g. Tuesday A is the day
+              Two-week roster relative to each round&apos;s Monday start. For example, Tuesday A is the day
               after that Monday; Tuesday B is a week later.
             </p>
           </div>

@@ -8,7 +8,11 @@ import { wadlTheme } from "@/lib/theme";
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <AntdRegistry layer>
-      <ConfigProvider theme={wadlTheme}>
+      <ConfigProvider
+        theme={wadlTheme}
+        card={{ variant: "borderless" }}
+        tag={{ variant: "filled" }}
+      >
         <App>
           <NuqsAdapter>{children}</NuqsAdapter>
         </App>

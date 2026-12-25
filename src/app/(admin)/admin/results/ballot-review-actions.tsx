@@ -44,7 +44,7 @@ export function BallotReviewActions({
 
   if (status === "none" || !ballotId) {
     return (
-      <LinkButton type="primary" size="small" href={href}>
+      <LinkButton size="small" href={href}>
         Enter ballot
       </LinkButton>
     );
@@ -67,7 +67,6 @@ export function BallotReviewActions({
       ) : null}
       <Button
         size="small"
-        type="text"
         disabled={pending}
         onClick={() =>
           modal.confirm({
@@ -76,7 +75,7 @@ export function BallotReviewActions({
                 ? "Discard the confirmed result for this debate?"
                 : "Discard this ballot?",
             okText: "Discard",
-            okButtonProps: { danger: true },
+            okButtonProps: { color: "default", variant: "solid" },
             onOk: () => run("Ballot discarded", () => discardBallot(ballotId)),
           })
         }

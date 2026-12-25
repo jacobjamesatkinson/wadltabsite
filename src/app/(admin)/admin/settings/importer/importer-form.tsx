@@ -84,7 +84,7 @@ export function ImporterForm() {
         />
         {preview?.ok ? (
           <p className="text-xs text-muted-foreground">
-            {preview.rows} data row{preview.rows === 1 ? "" : "s"} · headers:{" "}
+            {preview.rows} data row{preview.rows === 1 ? "" : "s"}. Headers:{" "}
             {preview.headers.join(", ")}
           </p>
         ) : preview ? (
@@ -101,7 +101,7 @@ export function ImporterForm() {
               const next = unwrap(await importCsvPaste({ kind, csv }));
               setResult(next);
               if (next.errors === 0) {
-                message.success(`Imported ${next.created} created · ${next.updated} updated`);
+                message.success(`Import finished: ${next.created} created, ${next.updated} updated`);
               } else {
                 message.info(`Done with ${next.errors} error${next.errors === 1 ? "" : "s"}`);
               }
@@ -120,7 +120,7 @@ export function ImporterForm() {
           size="small"
           title={
             <>
-              Created {result.created} · updated {result.updated} · skipped {result.skipped} ·
+              Created {result.created}, updated {result.updated}, skipped {result.skipped},
               errors {result.errors}
             </>
           }
@@ -137,7 +137,7 @@ export function ImporterForm() {
                       : ""
                 }
               >
-                Row {r.row}: {r.status} — {r.message}
+                Row {r.row}: {r.status}. {r.message}
               </li>
             ))}
           </ul>

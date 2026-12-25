@@ -24,7 +24,7 @@ export default async function ManageDivisionsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Manage Divisions"
+        title="Divisions"
         description={`Add or delete divisions for ${competition.name}`}
       />
       <DivisionsManager

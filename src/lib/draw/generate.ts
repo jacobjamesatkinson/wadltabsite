@@ -56,14 +56,14 @@ export function generateDraw(input: DrawGenerationInput): DrawGenerationResult {
   const byes: GeneratedBye[] = [];
 
   for (const group of partition.groups) {
-    const where = `${labels.venue(group.key.venueId)} · ${labels.timeslot(group.key.timeslotId)} · ${labels.division(group.key.divisionId)}`;
+    const where = `${labels.venue(group.key.venueId)}, ${labels.timeslot(group.key.timeslotId)}, ${labels.division(group.key.divisionId)}`;
 
     if (group.teams.length === 1) {
       const only = group.teams[0]!;
       issues.push({
         code: "single_team_group",
         severity: "warning",
-        message: `${only.name} is the only team at ${where} and cannot be paired — it receives a bye`,
+        message: `${only.name} is the only team in its group (${where}), so it receives a bye`,
         teamIds: [only.id],
         ...group.key,
         fixHref: `/admin/teams/${only.id}`,

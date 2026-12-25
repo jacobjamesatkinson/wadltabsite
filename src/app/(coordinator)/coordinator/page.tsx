@@ -1,9 +1,9 @@
-import { Card } from "@/components/antd";
 import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { teams } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
-import { SectionCards } from "@/components/section-cards";
+import { StatStrip } from "@/components/stat-strip";
+import { StaticTable } from "@/components/static-table";
 import { requireAuth } from "@/lib/auth/session";
 import { institutionIdsFor } from "@/lib/permissions";
 
@@ -23,33 +23,30 @@ export default async function CoordinatorOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Coordinator overview"
-        description="Your institutions, teams and published draws"
-      />
-      <SectionCards
-        cards={[
-          {
-            label: "Institutions",
-            value: institutions.length,
-            hint: institutions.map((i) => i.shortName).join(", ") || "None assigned",
-          },
-          {
-            label: "Teams",
-            value: teamRows.length,
-            hint: "Across your institutions",
-          },
+      <PageHeader title="Coordinator overview" />
+      <StatStrip
+        items={[
+          { label: "Institutions", value: institutions.length },
+          { label: "Teams", value: teamRows.length },
         ]}
       />
-      {institutions.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {institutions.map((i) => (
-            <Card key={i.id} size="small" title={i.name}>
-              {i.shortName}
-            </Card>
-          ))}
-        </div>
-      ) : null}
+      <StaticTable
+        ariaLabel="Your institutions"
+        emptyText="No institutions are linked to your account."
+        columns={[
+          { title: "Institution" },
+          { title: "Short name" },
+          { title: "Teams", align: "end" },
+        ]}
+        rows={institutions.map((i) => ({
+          key: i.id,
+          cells: [
+            i.name,
+            i.shortName,
+            teamRows.filter((t) => t.institutionId === i.id).length,
+          ],
+        }))}
+      />
     </div>
   );
 }

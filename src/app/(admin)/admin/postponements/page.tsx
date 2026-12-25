@@ -1,4 +1,4 @@
-import { Tag } from "@/components/antd";
+import { StatusTag } from "@/components/status-tag";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -60,7 +60,7 @@ export default async function AdminPostponementsPage() {
             <div key="by">
               <p>{r.requestedBy}</p>
               <p className="text-xs text-muted-foreground">
-                {r.institution} · {r.request.createdAt.toLocaleDateString("en-AU")}
+                {r.institution}, {r.request.createdAt.toLocaleDateString("en-AU")}
               </p>
             </div>,
             <p key="reason" className="max-w-md min-w-48">
@@ -70,7 +70,7 @@ export default async function AdminPostponementsPage() {
               <PostponementDecision key="decision" id={r.request.id} />
             ) : (
               <div key="decision">
-                <Tag>{r.request.status}</Tag>
+                <StatusTag status={r.request.status} />
                 {r.request.decisionNotes ? (
                   <p className="mt-1 text-xs text-muted-foreground">{r.request.decisionNotes}</p>
                 ) : null}

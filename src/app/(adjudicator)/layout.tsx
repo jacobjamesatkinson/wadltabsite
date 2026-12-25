@@ -12,7 +12,7 @@ export default async function AdjudicatorLayout({
 }) {
   const ctx = await requirePerm("ballots:submit");
   return (
-    <AppShell ctx={ctx} items={adjudicatorNav} title="Adjudicator">
+    <AppShell ctx={ctx} items={adjudicatorNav}>
       {children}
     </AppShell>
   );

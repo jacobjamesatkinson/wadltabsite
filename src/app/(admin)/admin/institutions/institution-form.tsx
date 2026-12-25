@@ -4,12 +4,16 @@ import { App, Button, Input, Modal, Select } from "antd";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createInstitution, updateInstitution } from "@/app/actions/institutions";
+import { EditIconButton } from "@/components/row-actions";
 import { unwrap } from "@/lib/action";
 
 export function InstitutionForm({
   institution,
+  iconTrigger = false,
 }: {
   institution?: { id: string; name: string; shortName: string; status: string };
+  /** Open from a pencil icon, for table rows. */
+  iconTrigger?: boolean;
 } = {}) {
   const { message } = App.useApp();
   const router = useRouter();
@@ -20,22 +24,28 @@ export function InstitutionForm({
   const [loading, setLoading] = useState(false);
   const editing = Boolean(institution);
 
+  const openForm = () => {
+    setOpen(true);
+    if (institution) {
+      setName(institution.name);
+      setShortName(institution.shortName);
+      setStatus(institution.status);
+    }
+  };
+
   return (
     <>
-      <Button
-        size={editing ? "small" : "middle"}
-        type={editing ? "default" : "primary"}
-        onClick={() => {
-          setOpen(true);
-          if (institution) {
-            setName(institution.name);
-            setShortName(institution.shortName);
-            setStatus(institution.status);
-          }
-        }}
-      >
-        {editing ? "Edit" : "Add institution"}
-      </Button>
+      {iconTrigger ? (
+        <EditIconButton label={`Edit ${institution?.name ?? "institution"}`} onClick={openForm} />
+      ) : (
+        <Button
+          size={editing ? "small" : "middle"}
+          type={editing ? "default" : "primary"}
+          onClick={openForm}
+        >
+          {editing ? "Edit" : "Add institution"}
+        </Button>
+      )}
       <Modal
         open={open}
         onCancel={() => setOpen(false)}
@@ -99,8 +109,8 @@ export function InstitutionForm({
                 value={status}
                 onChange={setStatus}
                 options={[
-                  { value: "active", label: "active" },
-                  { value: "archived", label: "archived" },
+                  { value: "active", label: "Active" },
+                  { value: "archived", label: "Archived" },
                 ]}
               />
             </div>

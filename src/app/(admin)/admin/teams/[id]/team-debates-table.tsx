@@ -1,105 +1,82 @@
-"use client";
-
 import Link from "next/link";
-import { EntityDataTable } from "@/components/data-table/entity-data-table";
-import { cn } from "@/lib/utils";
+import { StaticTable } from "@/components/static-table";
+import { StatusTag } from "@/components/status-tag";
 
 export type TeamDebateRow = {
   id: string;
-  roundId: string;
   round: string;
-  room: string;
-  timeslot: string;
-  affirmative: string;
-  negative: string;
-  winnerSide: "aff" | "neg" | "none";
-  ballotLabel: string;
-  ballotHref: string | null;
+  date: string;
+  room: string | null;
+  side: "Aff" | "Neg";
+  opponent: { id: string; name: string } | null;
   result: string;
+  /** Null when a side is empty, because no ballot can be entered yet. */
+  ballot: { href: string; label: string } | null;
+  adjudicators: Array<{ id: string; name: string; suffix: string }>;
 };
 
-function SideCell({
-  name,
-  side,
-  winnerSide,
-}: {
-  name: string;
-  side: "aff" | "neg";
-  winnerSide: "aff" | "neg" | "none";
-}) {
-  const won = winnerSide === side;
-  const lost = winnerSide !== "none" && winnerSide !== side;
-  return (
-    <span
-      className={cn(
-        "text-sm",
-        won && "font-semibold text-emerald-700",
-        lost && "text-muted-foreground"
-      )}
-    >
-      {won ? "▲ " : lost ? "▼ " : ""}
-      {name}
-    </span>
-  );
-}
+const muted = (text: string) => <span className="text-muted-foreground">{text}</span>;
 
-export function TeamDebatesTable({ rows }: { rows: TeamDebateRow[] }) {
+/** Every debate this team is in, in round order. */
+export function TeamDebates({ debates }: { debates: TeamDebateRow[] }) {
   return (
-    <EntityDataTable
-      data={rows}
-      ariaLabel="Team debates"
-      pageSize={25}
-      columns={[
-        { id: "round", accessorKey: "round", label: "Round" },
-        { id: "room", accessorKey: "room", label: "Room" },
-        { id: "timeslot", accessorKey: "timeslot", label: "Timeslot" },
-        {
-          id: "affirmative",
-          accessorKey: "affirmative",
-          label: "Aff",
-          cell: (row) => (
-            <SideCell
-              name={row.affirmative}
-              side="aff"
-              winnerSide={row.winnerSide}
-            />
-          ),
-        },
-        {
-          id: "negative",
-          accessorKey: "negative",
-          label: "Neg",
-          cell: (row) => (
-            <SideCell
-              name={row.negative}
-              side="neg"
-              winnerSide={row.winnerSide}
-            />
-          ),
-        },
-        {
-          id: "result",
-          accessorKey: "result",
-          label: "Result",
-          variant: "select",
-        },
-        {
-          id: "ballotLabel",
-          accessorKey: "ballotLabel",
-          label: "Ballot",
-          cell: (row) =>
-            row.ballotHref ? (
-              <Link
-                href={row.ballotHref}
-                className="text-violet-700 underline-offset-4 hover:underline"
-              >
-                {row.ballotLabel}
+    <section className="flex flex-col gap-2 rounded-lg bg-white p-4">
+      <h2 className="text-base leading-[normal] font-semibold">Debates</h2>
+      <StaticTable
+        bare
+        ariaLabel="Debates"
+        emptyText="This team is not in any draws yet."
+        className="[&_.ant-table-tbody_.ant-table-cell]:py-2! [&_.ant-table-tbody_.ant-table-cell]:leading-[normal]"
+        columns={[
+          { title: "Round", width: 88 },
+          { title: "Date", width: 196 },
+          { title: "Room", width: 72 },
+          { title: "Side", width: 64 },
+          { title: "Opponent", width: 308 },
+          { title: "Result", width: 132 },
+          { title: "Adjudicator", width: 308 },
+        ]}
+        rows={debates.map((d) => ({
+          key: d.id,
+          cells: [
+            <span key="round" className="font-medium">
+              {d.round}
+            </span>,
+            d.date,
+            d.room ?? muted("—"),
+            d.side,
+            d.opponent ? (
+              <Link key="opponent" href={`/admin/teams/${d.opponent.id}`}>
+                {d.opponent.name}
               </Link>
             ) : (
-              <span className="text-muted-foreground">{row.ballotLabel}</span>
+              muted("No opponent yet")
             ),
-        },
-      ]}
-    />
+            <div key="result" className="flex flex-col items-start gap-px">
+              <StatusTag status={d.result} />
+              {d.ballot ? (
+                <Link href={d.ballot.href} className="text-xs font-normal!">
+                  {d.ballot.label}
+                </Link>
+              ) : null}
+            </div>,
+            d.adjudicators.length > 0
+              ? d.adjudicators.map((a, i) => (
+                  <span key={a.id}>
+                    <Link
+                      href={`/admin/adjudicators?name=${encodeURIComponent(a.name)}`}
+                      className="plain-link"
+                    >
+                      {a.name}
+                      {a.suffix}
+                    </Link>
+                    {i < d.adjudicators.length - 1 ? ", " : ""}
+                  </span>
+                ))
+              : muted("None assigned"),
+          ],
+        }))}
+      />
+    </section>
   );
 }

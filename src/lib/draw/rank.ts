@@ -1,14 +1,20 @@
 import type { CompetitionConfig, DrawOptions } from "@/db/schema";
 import type { DrawTeam } from "./types";
 
+/** The parts of a team that decide its rank. */
+export type RankedTeam = Pick<
+  DrawTeam,
+  "id" | "name" | "wins" | "byes" | "speaks" | "drawStrengthWins"
+>;
+
 /** Points used for bracketing — wins, optionally counting byes as wins. */
-export function teamPoints(team: DrawTeam, options: Pick<DrawOptions, "byeCountsAsWin">) {
+export function teamPoints(team: Pick<DrawTeam, "wins" | "byes">, options: Pick<DrawOptions, "byeCountsAsWin">) {
   return options.byeCountsAsWin ? team.wins + team.byes : team.wins;
 }
 
 export function compareTeams(
-  a: DrawTeam,
-  b: DrawTeam,
+  a: RankedTeam,
+  b: RankedTeam,
   config: CompetitionConfig,
   options: Pick<DrawOptions, "byeCountsAsWin"> = config.draw
 ): number {

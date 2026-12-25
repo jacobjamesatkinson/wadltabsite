@@ -25,7 +25,7 @@ export function SpeakersPanel({
     return (
       <div className="space-y-3">
         <Card styles={{ body: { padding: 0 } }}>
-          <ul className="divide-y">
+          <ul>
             {speakers.length === 0 ? (
               <li className="px-3 py-4 text-sm text-muted-foreground">No speakers listed</li>
             ) : (
@@ -77,7 +77,7 @@ export function SpeakersPanel({
       </form>
 
       <Card styles={{ body: { padding: 0 } }}>
-        <ul className="divide-y">
+        <ul>
           {speakers.length === 0 ? (
             <li className="px-3 py-4 text-sm text-muted-foreground">No speakers listed yet</li>
           ) : (
@@ -89,12 +89,12 @@ export function SpeakersPanel({
                 <div>
                   <p>{s.name}</p>
                   {s.deletionPending ? (
-                    <p className="text-xs text-amber-700">
-                      Deletion requested — waiting for admin approval
+                    <p className="text-xs text-warning">
+                      Deletion requested, waiting for admin approval
                     </p>
                   ) : s.onBallot ? (
                     <p className="text-xs text-muted-foreground">
-                      Appears on a ballot — removal needs admin approval
+                      Appears on a ballot, so removal needs admin approval
                     </p>
                   ) : null}
                 </div>
@@ -103,7 +103,6 @@ export function SpeakersPanel({
                 ) : (
                   <Button
                     size="small"
-                    type="text"
                     disabled={pending}
                     onClick={() => {
                       startTransition(async () => {
@@ -114,7 +113,7 @@ export function SpeakersPanel({
                           message.success(
                             result.mode === "deleted"
                               ? "Speaker removed"
-                              : "Deletion requested — an admin must approve"
+                              : "Deletion requested. An admin must approve it."
                           );
                           router.refresh();
                         } catch (err) {

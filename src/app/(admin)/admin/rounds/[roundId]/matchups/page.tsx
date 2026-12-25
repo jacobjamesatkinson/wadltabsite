@@ -36,7 +36,7 @@ export default async function MatchupsPage({ params }: { params: Promise<{ round
         <Alert
           type="warning"
           showIcon
-          title="This draw is released — changes here are visible to teams immediately."
+          title="This draw is released. Teams see changes made here immediately."
         />
       ) : null}
       <MatchupsEditor view={view} />

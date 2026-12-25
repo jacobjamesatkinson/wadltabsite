@@ -2,9 +2,12 @@
 
 import { App, Button, Card, Descriptions, Input, Popover } from "antd";
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { addRound, deleteRound, updateRound } from "@/app/actions/competitions";
 import { DeleteButton } from "@/components/delete-button";
+import { EditIconButton } from "@/components/row-actions";
+import { StatusTag } from "@/components/status-tag";
 import { MondayDatePicker } from "@/components/monday-date-picker";
 import { StaticTable } from "@/components/static-table";
 import { unwrap } from "@/lib/action";
@@ -141,7 +144,7 @@ export function RoundsManager({
                     />
                   }
                 >
-                  <Button type="link" size="small">
+                  <Button size="small">
                     Roster calendar
                   </Button>
                 </Popover>
@@ -184,7 +187,7 @@ export function RoundsManager({
                     onChange={(e) => setEditName(e.target.value)}
                   />,
                   <MondayDatePicker key="date" value={editDate} onChange={setEditDate} />,
-                  r.drawStatus,
+                  <StatusTag key="status" status={r.drawStatus} label={r.drawStatus === "none" ? "No draw" : undefined} />,
                   <div key="3" className="flex justify-end gap-2">
                     <Button
                       type="primary"
@@ -218,22 +221,24 @@ export function RoundsManager({
                 ]
               : [
                   r.number,
-                  r.name,
+                  <Link key="name" href={`/admin/rounds/${r.id}`}>
+                    {r.name}
+                  </Link>,
                   r.date ? formatDisplayDate(parseLocalDate(r.date)) : "—",
-                  r.drawStatus,
-                  <div key="4" className="flex justify-end gap-2">
-                    <Button
-                      size="small"
+                  <StatusTag key="status" status={r.drawStatus} label={r.drawStatus === "none" ? "No draw" : undefined} />,
+                  <div key="4" className="flex justify-end gap-1">
+                    <EditIconButton
+                      label={`Edit ${r.name}`}
                       onClick={() => {
                         setEditingId(r.id);
                         setEditName(r.name);
                         setEditNumber(String(r.number));
                         setEditDate(r.date);
                       }}
-                    >
-                      Edit
-                    </Button>
+                    />
                     <DeleteButton
+                      iconOnly
+                      label={`Delete ${r.name}`}
                       confirmTitle={`Delete ${r.name}?`}
                       confirmDescription="This cannot be undone."
                       onDelete={async () => {

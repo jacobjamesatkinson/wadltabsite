@@ -1,20 +1,31 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap");
 /* Ant Design sits between Tailwind's reset and its utilities, so utilities can adjust layout. */
 @layer theme, base, antd, components, utilities;
 @import "tailwindcss";
 
 /* Colours for layout utilities. Keep in step with src/lib/theme.ts. */
 @theme inline {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-sans: var(--font-plex), "IBM Plex Sans", Arial, sans-serif;
+  --font-ui: var(--font-roboto), Roboto, Arial, sans-serif;
+  --font-mono: Consolas, "Courier New", monospace;
   --color-background: #ffffff;
   --color-foreground: #1f1d14;
-  --color-primary: #ffdd00;
-  --color-accent: #fff6bf;
-  --color-muted: #f5f5f5;
+  --color-page: #f6f6f7;
+  --color-surface: #fafafa;
+  --color-muted: #f6f6f7;
   --color-muted-foreground: #696969;
+  --color-subtle: #ececee;
   --color-border: #e5e5e5;
+  --color-primary: #ffea47;
+  --color-accent: #fff6bf;
+  --color-gold: #c17e00;
+  --color-link: #6d28d9;
+  --color-link-tint: #f4effe;
+  --color-success: #237804;
+  --color-success-tint: #f6fdf1;
+  --color-warning: #874d00;
+  --color-warning-tint: #fff7e0;
   --color-destructive: #cf1322;
+  --color-destructive-tint: #fff1f0;
 }
 
 @layer base {
@@ -22,14 +33,59 @@
     @apply border-border;
   }
   body {
-    @apply bg-background font-sans text-foreground antialiased;
+    @apply bg-page font-sans text-foreground;
   }
 }
 
 @layer components {
+  /* Navigation and button labels use Roboto, as in the Figma frame. */
+  .ant-menu,
+  .ant-btn {
+    @apply font-ui;
+  }
   /* Links are underlined, except where a button or menu already marks them. */
   .ant-btn:not(.ant-btn-link),
   .ant-menu a {
     text-decoration: none;
+  }
+  /* The current page has a gold bar down its left edge. */
+  .ant-menu-light .ant-menu-item-selected {
+    box-shadow: inset 3px 0 0 var(--color-gold);
+  }
+  .site-nav.ant-menu-inline > .ant-menu-item,
+  .site-nav.ant-menu-inline > .ant-menu-submenu > .ant-menu-submenu-title {
+    padding-inline-start: 16px !important;
+  }
+  /* Keep every row 48px apart, including where a group opens and closes. */
+  .site-nav.ant-menu-inline > .ant-menu-item:first-child {
+    margin-block-start: 4px;
+  }
+  .site-nav .ant-menu-sub > .ant-menu-item:first-child {
+    margin-block-start: 0;
+  }
+  .site-nav .ant-menu-sub > .ant-menu-item:last-child {
+    margin-block-end: 0;
+  }
+  .ant-tag {
+    @apply px-2 leading-[18px] font-medium;
+  }
+  .ant-tabs-tab {
+    @apply font-semibold;
+  }
+  .ant-pagination .ant-pagination-item-active {
+    @apply border-foreground bg-foreground;
+  }
+  .ant-pagination .ant-pagination-item-active a {
+    @apply text-white;
+  }
+  .ant-table-tbody a:not(.ant-btn, .plain-link) {
+    @apply font-medium;
+  }
+  .ant-table-tbody > .ant-table-placeholder {
+    @apply text-muted-foreground;
+  }
+  /* A quieter link, for names that sit among other details. */
+  a.plain-link {
+    @apply text-inherit underline decoration-dotted underline-offset-3 hover:decoration-solid;
   }
 }

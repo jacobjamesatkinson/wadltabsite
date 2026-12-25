@@ -13,7 +13,7 @@ export function BallotHistory({ debate }: { debate: BallotDebate }) {
         : "Draw";
   return (
     <Card title="Ballot history" styles={{ body: { padding: 0 } }}>
-      <ul className="divide-y text-sm">
+      <ul className="text-sm">
         {debate.versions.map((v) => (
           <li
             key={v.id}
@@ -28,11 +28,11 @@ export function BallotHistory({ debate }: { debate: BallotDebate }) {
             </span>
             <span className="tabular-nums">
               {v.affTotal ?? "—"}–{v.negTotal ?? "—"}
-              {v.winnerTeamId || v.affTotal === v.negTotal ? ` · ${nameFor(v.winnerTeamId)}` : ""}
+              {v.winnerTeamId || v.affTotal === v.negTotal ? `, ${nameFor(v.winnerTeamId)}` : ""}
             </span>
             <span className="ml-auto text-xs">
-              {v.enteredBy} · {v.enteredAt}
-              {v.confirmedBy ? ` · confirmed by ${v.confirmedBy}` : ""}
+              {v.enteredBy}, {v.enteredAt}
+              {v.confirmedBy ? `, confirmed by ${v.confirmedBy}` : ""}
             </span>
           </li>
         ))}

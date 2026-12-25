@@ -56,7 +56,7 @@ export function SpeakersManager({
         <p className="text-sm text-muted-foreground">No speakers listed</p>
       ) : (
         <Card size="small">
-          <ul className="divide-y">
+          <ul>
             {speakers.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                 <span>{s.name}</span>

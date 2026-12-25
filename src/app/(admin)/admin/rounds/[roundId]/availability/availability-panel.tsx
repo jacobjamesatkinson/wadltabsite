@@ -37,7 +37,7 @@ function AvailabilityCard({
     <Card
       title={title}
       actions={[
-        <LinkButton key="edit" type="link" href={editHref} icon={<EditOutlined />}>
+        <LinkButton key="edit" size="small" href={editHref} icon={<EditOutlined />}>
           {editLabel}
         </LinkButton>,
       ]}
@@ -49,7 +49,7 @@ function AvailabilityCard({
         </span>
       </div>
       <Progress percent={pct} showInfo={false} aria-label={`${title} available`} />
-      <ul className="mt-3 max-h-64 divide-y overflow-y-auto">
+      <ul className="mt-3 max-h-64 overflow-y-auto">
         {items.map((item) => (
           <li key={item.id}>
             <label className="flex cursor-pointer items-center justify-between gap-3 py-2 pe-2 text-sm">

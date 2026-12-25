@@ -1,12 +1,10 @@
 "use client";
 
-import { Card } from "antd";
-import type { ColumnDef } from "@tanstack/react-table";
 import { deleteRoom, deleteVenue } from "@/app/actions/venues";
 import { DeleteButton } from "@/components/delete-button";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
+import { actionsColumn } from "@/components/row-actions";
 import { unwrap } from "@/lib/action";
-import type { DataTableFeatures } from "@/lib/data-table-features";
 import { RoomEditButton, RoomForm } from "./room-form";
 import { VenueForm } from "./venue-form";
 
@@ -29,40 +27,33 @@ export type VenueHeader = {
 };
 
 export function VenuesTable({ venues, rooms }: { venues: VenueHeader[]; rooms: RoomTableRow[] }) {
-  const trailingColumn: ColumnDef<DataTableFeatures, RoomTableRow> = {
-    id: "actions",
-    header: () => <span className="sr-only">Actions</span>,
-    cell: ({ row }) => {
-      const r = row.original;
-      return (
-        <div className="flex justify-end gap-2">
-          <RoomEditButton
-            room={{
-              id: r.id,
-              identifier: r.identifier,
-              available: r.availableValue,
-            }}
-          />
-          <DeleteButton
-            onDelete={async () => {
-              unwrap(await deleteRoom(r.id));
-            }}
-          />
-        </div>
-      );
-    },
-    enableSorting: false,
-    enableColumnFilter: false,
-  };
+  const trailingColumn = actionsColumn<RoomTableRow>((r) => (
+    <>
+      <RoomEditButton
+        room={{
+          id: r.id,
+          identifier: r.identifier,
+          available: r.availableValue,
+        }}
+      />
+      <DeleteButton
+        iconOnly
+        label={`Delete room ${r.room}`}
+        confirmTitle={`Delete room ${r.room}?`}
+        onDelete={async () => {
+          unwrap(await deleteRoom(r.id));
+        }}
+      />
+    </>
+  ));
 
   return (
     <div className="space-y-6">
       {venues.map((v) => (
-        <Card key={v.id}>
-          <section className="space-y-3">
+          <section key={v.id} id={v.id} className="scroll-mt-16 space-y-3 pb-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="font-semibold">{v.name}</h2>
+                <h2 className="text-lg font-semibold">{v.name}</h2>
                 <p className="text-sm text-muted-foreground">{v.address}</p>
                 <p className="mt-1 text-sm">
                   Roster: <span className="font-medium">{v.rosterDay ?? "Unassigned"}</span>
@@ -95,7 +86,6 @@ export function VenuesTable({ venues, rooms }: { venues: VenueHeader[]; rooms: R
               ]}
             />
           </section>
-        </Card>
       ))}
     </div>
   );

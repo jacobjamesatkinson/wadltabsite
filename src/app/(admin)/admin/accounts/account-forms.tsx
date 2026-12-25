@@ -14,6 +14,7 @@ import {
   updateUserStatus,
 } from "@/app/actions/accounts";
 import { VenueSelect, type VenueOpt } from "./venue-select";
+import { EditIconButton } from "@/components/row-actions";
 import { unwrap } from "@/lib/action";
 import type { AppRole } from "@/lib/permissions/types";
 
@@ -137,7 +138,7 @@ export function CreateAccountForm({
           {role === "coordinator" ? (
             <div className="space-y-2">
               <p className="text-sm font-medium">Institutions</p>
-              <div className="flex max-h-40 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+              <div className="flex max-h-40 flex-col gap-1 overflow-y-auto rounded bg-muted p-2">
                 {institutions.map((inst) => (
                   <Checkbox
                     key={inst.id}
@@ -214,8 +215,8 @@ export function ManageAccountButton({
 
   return (
     <>
-      <Button
-        size="small"
+      <EditIconButton
+        label={`Manage ${accountUser.name}`}
         onClick={() => {
           setOpen(true);
 
@@ -223,9 +224,7 @@ export function ManageAccountButton({
           setEmail(accountUser.email);
           setPassword("");
         }}
-      >
-        Manage
-      </Button>
+      />
       <Modal
         open={open}
         onCancel={() => setOpen(false)}
@@ -275,7 +274,7 @@ export function ManageAccountButton({
           </form>
 
           <form
-            className="space-y-3 border-t pt-4"
+            className="space-y-3 pt-4"
             onSubmit={async (e) => {
               e.preventDefault();
               setLoading(true);
@@ -307,7 +306,7 @@ export function ManageAccountButton({
             </Button>
           </form>
 
-          <div className="space-y-2 border-t pt-4">
+          <div className="space-y-2 pt-4">
             <p className="text-sm font-medium">Status</p>
             <div className="flex gap-2">
               <Button
@@ -327,8 +326,8 @@ export function ManageAccountButton({
               </Button>
               <Button
                 size="small"
-                type={accountUser.status === "disabled" ? "primary" : "default"}
-                danger={accountUser.status === "disabled"}
+                color="default"
+                variant={accountUser.status === "disabled" ? "solid" : "outlined"}
                 onClick={async () => {
                   try {
                     unwrap(await updateUserStatus(accountUser.id, "disabled"));
@@ -344,7 +343,7 @@ export function ManageAccountButton({
             </div>
           </div>
 
-          <div className="space-y-2 border-t pt-4">
+          <div className="space-y-2 pt-4">
             <p className="text-sm font-medium">Roles</p>
             <ul className="space-y-1 text-sm">
               {roles.length === 0 ? (
@@ -353,10 +352,10 @@ export function ManageAccountButton({
                 roles.map((r) => (
                   <li key={r.id} className="flex items-center justify-between gap-2">
                     <span>
-                      {r.role}
-                      {r.role === "coordinator" ? ` · ${institutionName(r.institutionId)}` : ""}
+                      {r.role.replaceAll("_", " ")}
+                      {r.role === "coordinator" ? `, ${institutionName(r.institutionId)}` : ""}
                       {r.role === "head_adjudicator"
-                        ? ` · ${
+                        ? `, ${
                             r.venueId
                               ? (venues.find((v) => v.id === r.venueId)?.name ?? "Deleted venue")
                               : "All venues"
@@ -365,7 +364,6 @@ export function ManageAccountButton({
                     </span>
                     <Button
                       size="small"
-                      type="text"
                       onClick={async () => {
                         try {
                           unwrap(await removeUserRole(r.id));
@@ -432,7 +430,7 @@ export function ManageAccountButton({
             </div>
           </div>
 
-          <div className="space-y-2 border-t pt-4">
+          <div className="space-y-2 pt-4">
             <p className="text-sm font-medium">Coordinator institutions</p>
             <ul className="space-y-1 text-sm">
               {[...assignedInstitutionIds].map((id) => (
@@ -440,7 +438,6 @@ export function ManageAccountButton({
                   <span>{institutionName(id)}</span>
                   <Button
                     size="small"
-                    type="text"
                     onClick={async () => {
                       try {
                         unwrap(await removeCoordinatorInstitution(accountUser.id, id));

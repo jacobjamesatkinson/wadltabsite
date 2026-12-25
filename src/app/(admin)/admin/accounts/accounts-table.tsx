@@ -1,12 +1,12 @@
 "use client";
 
 import { Tag } from "antd";
-import type { ColumnDef } from "@tanstack/react-table";
 import { deleteAccount } from "@/app/actions/accounts";
 import { DeleteButton } from "@/components/delete-button";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
+import { actionsColumn } from "@/components/row-actions";
+import { StatusTag } from "@/components/status-tag";
 import { unwrap } from "@/lib/action";
-import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { AppRole } from "@/lib/permissions/types";
 import type { VenueOpt } from "./venue-select";
 import { ManageAccountButton } from "./account-forms";
@@ -29,37 +29,30 @@ export function AccountsTable({
   institutions: Array<{ id: string; name: string; shortName: string }>;
   venues: VenueOpt[];
 }) {
-  const trailingColumn: ColumnDef<DataTableFeatures, AccountRow> = {
-    id: "actions",
-    header: () => <span className="sr-only">Actions</span>,
-    cell: ({ row }) => {
-      const u = row.original;
-      return (
-        <div className="flex justify-end gap-2">
-          <ManageAccountButton
-            accountUser={{
-              id: u.id,
-              name: u.name,
-              email: u.email,
-              status: u.status,
-            }}
-            roles={u.roles}
-            institutions={institutions}
-            venues={venues}
-          />
-          <DeleteButton
-            confirmTitle={`Delete ${u.name}?`}
-            confirmDescription="This permanently removes the account and related roles."
-            onDelete={async () => {
-              unwrap(await deleteAccount(u.id));
-            }}
-          />
-        </div>
-      );
-    },
-    enableSorting: false,
-    enableColumnFilter: false,
-  };
+  const trailingColumn = actionsColumn<AccountRow>((u) => (
+    <>
+      <ManageAccountButton
+        accountUser={{
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          status: u.status,
+        }}
+        roles={u.roles}
+        institutions={institutions}
+        venues={venues}
+      />
+      <DeleteButton
+        iconOnly
+        label={`Delete ${u.name}`}
+        confirmTitle={`Delete ${u.name}?`}
+        confirmDescription="This permanently removes the account and related roles."
+        onDelete={async () => {
+          unwrap(await deleteAccount(u.id));
+        }}
+      />
+    </>
+  ));
 
   return (
     <EntityDataTable
@@ -75,7 +68,7 @@ export function AccountsTable({
           label: "Status",
           variant: "select",
           cell: (row) => (
-            <Tag color={row.status === "active" ? "success" : "default"}>{row.status}</Tag>
+            <StatusTag status={row.status} />
           ),
         },
         {
@@ -84,7 +77,7 @@ export function AccountsTable({
           label: "Roles",
           cell: (row) =>
             row.roles.length === 0 ? (
-              <Tag>none</Tag>
+              <span className="text-muted-foreground">None</span>
             ) : (
               <span className="inline-flex flex-wrap gap-1">
                 {row.roles.map((role) => (

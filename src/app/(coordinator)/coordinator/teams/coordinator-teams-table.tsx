@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
 import { DivisionChip } from "@/components/division-chip";
+import { StatusTag } from "@/components/status-tag";
 
 export type CoordinatorTeamRow = {
   id: string;
@@ -61,6 +62,7 @@ export function CoordinatorTeamsTable({ rows }: { rows: CoordinatorTeamRow[] }) 
           accessorKey: "status",
           label: "Status",
           variant: "select",
+          cell: (row) => <StatusTag status={row.status} />,
         },
       ]}
     />

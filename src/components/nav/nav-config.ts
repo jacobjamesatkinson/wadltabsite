@@ -20,20 +20,42 @@ export type NavIconName =
   | "Eye"
   | "Shuffle"
   | "CheckCircle2"
-  | "Upload";
+  | "Upload"
+  | "Form"
+  | "Table"
+  | "Warning";
 
 export type NavItem = {
   title: string;
   href: string;
-  icon: NavIconName;
+  icon?: NavIconName;
   permission?: Permission;
+  /** Other paths that belong to this item, so it stays selected there. */
+  also?: string[];
+  /** Selected only on `href` itself, not on pages below it. */
+  exact?: boolean;
 };
 
-export type ClientNavItem = {
-  title: string;
-  href: string;
-  icon: NavIconName;
-};
+export type NavGroup = { title: string; icon: NavIconName; children: NavItem[] };
+
+export type NavEntry = NavItem | NavGroup;
+
+export const isNavGroup = (entry: NavEntry): entry is NavGroup => "children" in entry;
+
+const isWithin = (pathname: string, href: string) =>
+  pathname === href || pathname.startsWith(`${href}/`);
+
+/** The item for the current page: the one with the longest matching path. */
+export function findActiveItem(entries: NavEntry[], pathname: string): NavItem | undefined {
+  let best: { item: NavItem; length: number } | undefined;
+  for (const item of entries.flatMap((e) => (isNavGroup(e) ? e.children : [e]))) {
+    for (const href of [item.href, ...(item.also ?? [])]) {
+      const matches = item.exact ? pathname === href : isWithin(pathname, href);
+      if (matches && href.length > (best?.length ?? 0)) best = { item, length: href.length };
+    }
+  }
+  return best?.item;
+}
 
 export type RoundNavItem = {
   id: string;
@@ -54,61 +76,51 @@ export const ROUND_STEPS = [
   { title: "Results", slug: "results", icon: "ClipboardList" as const },
 ] as const;
 
-export const adminSetupNav: NavItem[] = [
-  { title: "Overview", href: "/admin", icon: "LayoutDashboard" },
-  { title: "Teams", href: "/admin/teams", icon: "Users", permission: "teams:manage_all" },
+export const adminNav: NavEntry[] = [
+  { title: "Overview", href: "/admin", icon: "LayoutDashboard", exact: true },
   {
-    title: "Institutions",
-    href: "/admin/institutions",
-    icon: "School",
-    permission: "institutions:manage",
+    title: "Participants",
+    icon: "Form",
+    children: [
+      { title: "Teams", href: "/admin/teams", permission: "teams:manage_all" },
+      { title: "Institutions", href: "/admin/institutions", permission: "institutions:manage" },
+      { title: "Adjudicators", href: "/admin/adjudicators", permission: "adjudicators:manage" },
+    ],
   },
   {
-    title: "Adjudicators",
-    href: "/admin/adjudicators",
-    icon: "Gavel",
-    permission: "adjudicators:manage",
-  },
-  { title: "Venues", href: "/admin/venues", icon: "MapPin", permission: "venues:manage" },
-  {
-    title: "Timeslots",
-    href: "/admin/timeslots",
-    icon: "Clock",
-    permission: "competitions:manage",
+    title: "Setup",
+    icon: "Table",
+    children: [
+      { title: "Venues", href: "/admin/venues", permission: "venues:manage" },
+      { title: "Timeslots", href: "/admin/timeslots", permission: "competitions:manage" },
+      { title: "Divisions", href: "/admin/settings/divisions", permission: "competitions:manage" },
+    ],
   },
   {
     title: "Postponements",
     href: "/admin/postponements",
-    icon: "CalendarDays",
+    icon: "ScrollText",
     permission: "postponements:review",
   },
+  {
+    title: "Rounds",
+    href: "/admin/settings/rounds",
+    icon: "CheckCircle2",
+    also: ["/admin/rounds"],
+  },
+  { title: "Settings", href: "/admin/settings", icon: "Warning", also: ["/admin/audit"] },
+  { title: "Accounts", href: "/admin/accounts", icon: "UserCircle", permission: "accounts:manage" },
 ];
 
-export const adminSettingsNav: NavItem[] = [
-  { title: "Accounts", href: "/admin/accounts", icon: "Shield", permission: "accounts:manage" },
-  { title: "Audit log", href: "/admin/audit", icon: "ScrollText", permission: "audit:view" },
-  {
-    title: "General",
-    href: "/admin/settings",
-    icon: "Settings",
-    permission: "competitions:manage",
-  },
-  {
-    title: "Manage Divisions",
-    href: "/admin/settings/divisions",
-    icon: "ListChecks",
-    permission: "competitions:manage",
-  },
-  {
-    title: "Importer",
-    href: "/admin/settings/importer",
-    icon: "Upload",
-    permission: "competitions:manage",
-  },
+/** Pages under Settings, shown as tabs at the top of each. */
+export const SETTINGS_TABS = [
+  { label: "General", href: "/admin/settings" },
+  { label: "Importer", href: "/admin/settings/importer" },
+  { label: "Audit log", href: "/admin/audit" },
 ];
 
 export const coordinatorNav: NavItem[] = [
-  { title: "Overview", href: "/coordinator", icon: "LayoutDashboard" },
+  { title: "Overview", href: "/coordinator", icon: "LayoutDashboard", exact: true },
   { title: "My institutions", href: "/coordinator/institutions", icon: "Building2" },
   { title: "My teams", href: "/coordinator/teams", icon: "Users" },
   { title: "Draw", href: "/coordinator/draw", icon: "CalendarDays" },
@@ -117,7 +129,7 @@ export const coordinatorNav: NavItem[] = [
 ];
 
 export const adjudicatorNav: NavItem[] = [
-  { title: "Today", href: "/adjudicator", icon: "LayoutDashboard" },
+  { title: "Today", href: "/adjudicator", icon: "LayoutDashboard", exact: true },
   { title: "My assignments", href: "/adjudicator/assignments", icon: "ListChecks" },
   { title: "Availability", href: "/adjudicator/availability", icon: "CalendarDays" },
   { title: "Ballots", href: "/adjudicator/ballots", icon: "ClipboardList" },
@@ -125,7 +137,7 @@ export const adjudicatorNav: NavItem[] = [
 ];
 
 export const haNav: NavItem[] = [
-  { title: "Overview", href: "/ha", icon: "LayoutDashboard" },
+  { title: "Overview", href: "/ha", icon: "LayoutDashboard", exact: true },
   { title: "Venue management", href: "/ha/venues", icon: "MapPin" },
   { title: "Draw & assignments", href: "/ha/draw", icon: "CalendarDays" },
   { title: "Ballots", href: "/ha/ballots", icon: "ClipboardList" },

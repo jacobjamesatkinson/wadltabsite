@@ -1,6 +1,7 @@
 import { StaticTable } from "@/components/static-table";
 import { StatStrip } from "@/components/stat-strip";
-import { Card, Tag } from "@/components/antd";
+import { StatusTag } from "@/components/status-tag";
+import { Card } from "@/components/antd";
 import { LinkButton } from "@/components/link-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -98,7 +99,7 @@ async function CreateDrawView({ roundId, roundName }: { roundId: string; roundNa
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold">Inputs</h2>
+          <h2 className="text-base font-semibold">Inputs</h2>
           <StatStrip
             items={[
               { label: "Teams in draw", value: input.teams.length },
@@ -171,12 +172,12 @@ async function CreateDrawView({ roundId, roundName }: { roundId: string; roundNa
             </p>
           ) : null}
 
-          <h2 className="pt-2 text-sm font-semibold">Preflight</h2>
+          <h2 className="pt-2 text-base font-semibold">Preflight</h2>
           <DrawReportView report={preview.report} compact />
         </section>
 
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold">Options</h2>
+          <h2 className="text-base font-semibold">Options</h2>
           <CreateDrawForm
             roundId={roundId}
             roundNumber={input.roundNumber}
@@ -224,13 +225,11 @@ function ExistingDrawView({ view }: { view: DrawView }) {
       />
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Tag color={status === "published" ? "success" : "default"} className="capitalize">
-          {status === "published" ? "Released" : "Draft"}
-        </Tag>
+        <StatusTag status={status} label={status === "published" ? "Released" : undefined} />
         {view.version ? (
           <span className="text-muted-foreground">
             {view.version.drawType.replace("_", "-")} draw
-            {view.version.seed ? ` · seed ${view.version.seed}` : ""}
+            {view.version.seed ? `, seed ${view.version.seed}` : ""}
           </span>
         ) : null}
         {incomplete > 0 ? (
@@ -244,7 +243,7 @@ function ExistingDrawView({ view }: { view: DrawView }) {
         {noRoom > 0 ? (
           <Link
             href={`/admin/rounds/${round.id}/matchups`}
-            className="text-amber-700 underline underline-offset-2"
+            className="text-warning underline underline-offset-2"
           >
             {noRoom} debate{noRoom === 1 ? "" : "s"} without a room
           </Link>
@@ -252,7 +251,7 @@ function ExistingDrawView({ view }: { view: DrawView }) {
         {unfilledAdj > 0 ? (
           <Link
             href={`/admin/rounds/${round.id}/adjudicators`}
-            className="text-amber-700 underline underline-offset-2"
+            className="text-warning underline underline-offset-2"
           >
             {unfilledAdj} debate{unfilledAdj === 1 ? "" : "s"} without an adjudicator
           </Link>
@@ -260,7 +259,7 @@ function ExistingDrawView({ view }: { view: DrawView }) {
         {view.unallocated.length > 0 ? (
           <Link
             href={`/admin/rounds/${round.id}/matchups`}
-            className="text-amber-700 underline underline-offset-2"
+            className="text-warning underline underline-offset-2"
           >
             {view.unallocated.length} unallocated team{view.unallocated.length === 1 ? "" : "s"}
           </Link>
@@ -273,7 +272,7 @@ function ExistingDrawView({ view }: { view: DrawView }) {
         <div className="space-y-6">
           {view.groups.map((group) => (
             <section key={group.key} className="space-y-2">
-              <h2 className="flex items-baseline gap-2 text-sm font-semibold">
+              <h2 className="flex items-baseline gap-2 text-base font-semibold">
                 {group.venueName}
                 <span className="font-normal text-muted-foreground">{group.timeslotLabel}</span>
                 <span className="ml-auto text-xs font-normal text-muted-foreground">
@@ -317,9 +316,9 @@ function ExistingDrawView({ view }: { view: DrawView }) {
 
           {view.byes.length > 0 ? (
             <section className="space-y-2">
-              <h2 className="text-sm font-semibold">Byes</h2>
+              <h2 className="text-base font-semibold">Byes</h2>
               <Card size="small">
-                <ul className="divide-y">
+                <ul>
                   {view.byes.map((b) => (
                     <li key={b.id} className="flex items-center justify-between py-2 text-sm">
                       <span>{b.team.name}</span>
@@ -333,7 +332,7 @@ function ExistingDrawView({ view }: { view: DrawView }) {
         </div>
 
         <aside className="space-y-3">
-          <h2 className="text-sm font-semibold">Generation report</h2>
+          <h2 className="text-base font-semibold">Generation report</h2>
           {view.version?.report ? (
             <DrawReportView report={view.version.report} compact />
           ) : (

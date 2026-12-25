@@ -2,6 +2,8 @@ import { desc } from "drizzle-orm";
 import { db } from "@/db";
 import { auditEvents, user } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
+import { PageCrumb } from "@/components/layout/breadcrumbs";
+import { SettingsTabs } from "../settings/settings-tabs";
 import { AuditTable } from "./audit-table";
 
 export default async function AuditPage() {
@@ -13,10 +15,12 @@ export default async function AuditPage() {
 
   return (
     <div className="space-y-6">
+      <PageCrumb label="Audit log" />
       <PageHeader
         title="Audit log"
-        description="Significant administrative actions"
+        description="Changes made by admins, newest first"
       />
+      <SettingsTabs current="/admin/audit" />
       <AuditTable
         rows={events.map((e) => ({
           id: e.id,

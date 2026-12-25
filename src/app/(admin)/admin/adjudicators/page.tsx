@@ -27,7 +27,6 @@ export default async function AdjudicatorsAdminPage() {
     <div className="space-y-6">
       <PageHeader
         title="Adjudicators"
-        description="Profiles, availability and assignments"
         actions={<AdjudicatorCreateForm />}
       />
       <AdjudicatorsTable rows={rows} />

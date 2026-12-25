@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createDivision, deleteDivision, updateDivision } from "@/app/actions/competitions";
 import { DeleteButton } from "@/components/delete-button";
 import { DivisionChip } from "@/components/division-chip";
+import { EditIconButton } from "@/components/row-actions";
 import { StaticTable } from "@/components/static-table";
 import { unwrap } from "@/lib/action";
 
@@ -185,7 +186,7 @@ export function DivisionsManager({
                       className="inline-flex items-center gap-2 text-xs text-muted-foreground"
                     >
                       <span
-                        className="inline-block size-4 rounded-sm border"
+                        className="inline-block size-4 rounded-sm"
                         style={{ backgroundColor: d.chipColor }}
                         aria-hidden
                       />
@@ -197,19 +198,19 @@ export function DivisionsManager({
                     </span>
                   ),
                   d.teamCount,
-                  <div key="6" className="flex justify-end gap-2">
-                    <Button
-                      size="small"
+                  <div key="6" className="flex justify-end gap-1">
+                    <EditIconButton
+                      label={`Edit ${d.name}`}
                       onClick={() => {
                         setEditingId(d.id);
                         setEditName(d.name);
                         setEditSortOrder(d.sortOrder);
                         setEditChipColor(d.chipColor ?? "#3B82F6");
                       }}
-                    >
-                      Edit
-                    </Button>
+                    />
                     <DeleteButton
+                      iconOnly
+                      label={`Delete ${d.name}`}
                       confirmTitle={`Delete ${d.name}?`}
                       confirmDescription={
                         d.teamCount > 0

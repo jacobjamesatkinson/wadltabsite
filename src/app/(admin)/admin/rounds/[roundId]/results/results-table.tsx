@@ -2,12 +2,12 @@
 
 import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CheckOutlined, ClockCircleOutlined, MinusOutlined } from "@ant-design/icons";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { BallotReviewActions } from "@/app/(admin)/admin/results/ballot-review-actions";
+import { StatusTag } from "@/components/status-tag";
 import { cn } from "@/lib/utils";
 
 export type ResultsRow = {
@@ -31,12 +31,6 @@ export type ResultsRow = {
   ballotId: string | null;
 };
 
-const STATUS_LABEL: Record<ResultsRow["status"], string> = {
-  none: "No ballot",
-  unconfirmed: "Unconfirmed",
-  confirmed: "Confirmed",
-};
-
 export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
   const columns = React.useMemo<ColumnDef<DataTableFeatures, ResultsRow>[]>(
     () => [
@@ -48,14 +42,7 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
           const s = row.original.status;
           return (
             <span className="inline-flex items-center gap-1.5 text-xs">
-              {s === "confirmed" ? (
-                <CheckOutlined className="text-emerald-600" />
-              ) : s === "unconfirmed" ? (
-                <ClockCircleOutlined className="text-amber-600" />
-              ) : (
-                <MinusOutlined className="text-muted-foreground" />
-              )}
-              <span className={cn(s === "none" && "text-muted-foreground")}>{STATUS_LABEL[s]}</span>
+              <StatusTag status={s} label={s === "none" ? "No ballot" : undefined} />
               {row.original.version ? (
                 <span className="text-muted-foreground">v{row.original.version}</span>
               ) : null}
@@ -102,7 +89,7 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
             className={cn(
               "text-sm",
               row.original.incomplete && "text-destructive",
-              row.original.winnerSide === "aff" && "font-semibold text-emerald-700",
+              row.original.winnerSide === "aff" && "font-bold",
               row.original.winnerSide === "neg" && "text-muted-foreground"
             )}
           >
@@ -121,7 +108,7 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
             className={cn(
               "text-sm",
               row.original.incomplete && "text-destructive",
-              row.original.winnerSide === "neg" && "font-semibold text-emerald-700",
+              row.original.winnerSide === "neg" && "font-bold",
               row.original.winnerSide === "aff" && "text-muted-foreground"
             )}
           >
@@ -158,7 +145,7 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
               <div>{row.original.enteredBy}</div>
               <div className="text-muted-foreground">
                 {row.original.enteredAt}
-                {row.original.confirmedBy ? ` · confirmed by ${row.original.confirmedBy}` : ""}
+                {row.original.confirmedBy ? `, confirmed by ${row.original.confirmedBy}` : ""}
               </div>
             </div>
           ),
@@ -167,7 +154,7 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
       },
       {
         id: "actions",
-        header: () => <span className="sr-only">Actions</span>,
+        header: "Actions",
         cell: ({ row }) =>
           row.original.incomplete ? (
             <span className="text-xs text-destructive">Fix matchup</span>

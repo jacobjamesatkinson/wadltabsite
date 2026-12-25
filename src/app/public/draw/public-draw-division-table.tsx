@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { EnvironmentOutlined } from "@ant-design/icons";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
@@ -40,12 +39,6 @@ export function PublicDrawDivisionTable({
         id: `${idPrefix}-venue`,
         accessorKey: "venue",
         header: "Venue",
-        cell: ({ row }) => (
-          <span className="inline-flex items-center gap-1.5">
-            <EnvironmentOutlined className="text-muted-foreground" />
-            {row.original.venue}
-          </span>
-        ),
         meta: {
           label: "Venue",
           variant: "multiSelect",

@@ -43,7 +43,7 @@ export function DeleteDrawForm({
             <li className={counts.ballots > 0 ? "font-medium text-destructive" : ""}>
               {counts.ballots} ballot{counts.ballots === 1 ? "" : "s"}
               {counts.ballots > 0
-                ? " — results for this round will be lost and team standings recalculated"
+                ? ". Results for this round will be lost and team standings recalculated."
                 : ""}
             </li>
           </ul>
@@ -73,8 +73,8 @@ export function DeleteDrawForm({
         ) : null}
 
         <Button
-          type="primary"
-          danger
+          color="default"
+          variant="solid"
           disabled={pending || !canDelete}
           onClick={() =>
             startTransition(async () => {

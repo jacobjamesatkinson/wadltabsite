@@ -14,7 +14,7 @@ export async function SiteTopBar() {
   const dashboardHref = ctx?.status === "active" ? (homePathFor(ctx) ?? "/admin") : null;
 
   return (
-    <header className="sticky top-0 z-50 border-b bg-background">
+    <header className="sticky top-0 z-50 border-b bg-white">
       <div className="flex h-14 w-full items-center justify-between gap-4 px-4 sm:px-6">
         <Link href="/" className="inline-flex items-center gap-3 no-underline!">
           <Image
@@ -22,15 +22,15 @@ export async function SiteTopBar() {
             alt="Western Australian Debating League"
             width={140}
             height={48}
-            className="h-9 w-auto object-contain"
+            className="h-8 w-auto object-contain"
             priority
           />
-          <span className="hidden text-sm font-semibold tracking-tight sm:inline">WADL Tab</span>
+          <span className="hidden font-bold text-foreground sm:inline">WADL Tab</span>
         </Link>
         <div className="flex items-center gap-2">
           {dashboardHref ? (
             <>
-              <span className="hidden text-sm text-muted-foreground sm:inline">{ctx?.name}</span>
+              <span className="hidden text-sm sm:inline">{ctx?.name}</span>
               <LinkButton href={dashboardHref}>Dashboard</LinkButton>
             </>
           ) : (

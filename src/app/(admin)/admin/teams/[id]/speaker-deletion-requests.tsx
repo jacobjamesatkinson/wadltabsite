@@ -27,7 +27,7 @@ export function SpeakerDeletionRequests({
           <p>
             These speakers appear on a ballot, so the team requested admin approval to remove them.
           </p>
-          <ul className="divide-y">
+          <ul>
             {requests.map((r) => (
               <li
                 key={r.id}

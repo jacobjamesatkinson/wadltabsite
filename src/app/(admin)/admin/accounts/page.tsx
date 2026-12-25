@@ -72,7 +72,7 @@ export default async function AccountsPage() {
       />
       <InviteForm institutions={institutionOpts} venues={venueOpts} />
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold">
+        <h2 className="text-base font-semibold">
           Pending invitations ({invites.filter((i) => !i.acceptedAt).length})
         </h2>
         <ul className="space-y-1 text-sm text-muted-foreground">
@@ -81,12 +81,12 @@ export default async function AccountsPage() {
             .map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-2">
                 <span>
-                  {i.email} → {i.role}
+                  {i.email}, {i.role.replaceAll("_", " ")}
                   {i.institutionId
-                    ? ` · ${institutionName.get(i.institutionId) ?? i.institutionId}`
+                    ? `, ${institutionName.get(i.institutionId) ?? i.institutionId}`
                     : ""}
                   {i.role === "head_adjudicator"
-                    ? ` · ${i.venueId ? venueName.get(i.venueId) ?? "Deleted venue" : "All venues"}`
+                    ? `, ${i.venueId ? venueName.get(i.venueId) ?? "Deleted venue" : "All venues"}`
                     : ""}{" "}
                   (expires {i.expiresAt.toISOString().slice(0, 10)})
                 </span>

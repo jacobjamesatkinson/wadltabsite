@@ -109,7 +109,7 @@ export default async function AdjudicatorTodayPage() {
               ) : submitted ? (
                 <Tag color="warning">Awaiting confirmation</Tag>
               ) : (
-                <LinkButton type="primary" size="small" href={`/adjudicator/ballots/${d.id}`}>
+                <LinkButton size="small" href={`/adjudicator/ballots/${d.id}`}>
                   Enter ballot
                 </LinkButton>
               ),

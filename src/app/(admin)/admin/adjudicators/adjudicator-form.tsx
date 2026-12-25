@@ -4,6 +4,7 @@ import { App, Button, Checkbox, Input, Modal } from "antd";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createAdjudicator, updateAdjudicatorProfile } from "@/app/actions/adjudicators";
+import { EditIconButton } from "@/components/row-actions";
 import { unwrap } from "@/lib/action";
 
 export function AdjudicatorCreateForm() {
@@ -124,8 +125,8 @@ export function AdjudicatorEditForm({
 
   return (
     <>
-      <Button
-        size="small"
+      <EditIconButton
+        label={`Edit ${profile.name}`}
         onClick={() => {
           setOpen(true);
 
@@ -134,9 +135,7 @@ export function AdjudicatorEditForm({
           setNotes(profile.notes ?? "");
           setActive(profile.active);
         }}
-      >
-        Edit
-      </Button>
+      />
       <Modal
         open={open}
         onCancel={() => setOpen(false)}

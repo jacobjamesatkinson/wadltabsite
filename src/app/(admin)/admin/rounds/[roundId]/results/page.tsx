@@ -73,7 +73,7 @@ export default async function RoundResultsPage({
         title="Results"
         description={
           rows.length
-            ? `${confirmed} of ${rows.length} confirmed${unconfirmed ? ` · ${unconfirmed} awaiting confirmation` : ""}. Enter a ballot per debate; a second person confirms it.`
+            ? `${confirmed} of ${rows.length} confirmed${unconfirmed ? `, ${unconfirmed} awaiting confirmation` : ""}. Enter a ballot per debate; a second person confirms it.`
             : "Create and release the draw before entering results."
         }
       />

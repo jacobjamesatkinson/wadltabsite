@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { canManageVenue } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
 import { LinkButton } from "@/components/link-button";
-import { SectionCards } from "@/components/section-cards";
+import { StatStrip } from "@/components/stat-strip";
 
 export default async function HaOverviewPage() {
   const ctx = await requireAuth();
@@ -23,22 +23,17 @@ export default async function HaOverviewPage() {
     <div className="space-y-6">
       <PageHeader
         title="Head adjudicator overview"
-        description="Venue and debate workspace for your authorised scope"
         actions={
           <LinkButton type="primary" href="/ha/draw" size="small">
             Open draw
           </LinkButton>
         }
       />
-      <SectionCards
-        cards={[
-          { label: "Venues", value: venues.length, hint: "In your scope" },
-          { label: "Debates", value: debates.length, hint: "Scheduled and completed" },
-          {
-            label: "Ballots to review",
-            value: pending.length,
-            badge: pending.length > 0 ? "Action needed" : "Clear",
-          },
+      <StatStrip
+        items={[
+          { label: "Venues", value: venues.length },
+          { label: "Debates", value: debates.length },
+          { label: "Ballots to review", value: pending.length, warn: pending.length > 0 },
         ]}
       />
     </div>

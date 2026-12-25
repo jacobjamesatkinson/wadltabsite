@@ -1,5 +1,5 @@
 import { requirePerm } from "@/lib/auth/session";
-import { adminSetupNav, adminSettingsNav } from "@/components/nav/nav-config";
+import { adminNav } from "@/components/nav/nav-config";
 import { AppShell } from "@/components/layout/app-shell";
 import { getSiteRounds } from "@/lib/competition";
 
@@ -17,10 +17,8 @@ export default async function AdminLayout({
   return (
     <AppShell
       ctx={ctx}
-      items={adminSetupNav}
+      items={adminNav}
       rounds={rounds}
-      settingsItems={adminSettingsNav}
-      title="Administrator"
     >
       {children}
     </AppShell>

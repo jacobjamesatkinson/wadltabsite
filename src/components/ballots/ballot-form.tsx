@@ -110,7 +110,7 @@ export function BallotForm({
           })
         );
         message.success(
-          result.confirmed ? "Ballot confirmed" : "Ballot saved — awaiting confirmation"
+          result.confirmed ? "Ballot confirmed" : "Ballot saved. It still needs to be confirmed."
         );
         router.push(returnTo);
         router.refresh();
@@ -151,7 +151,7 @@ export function BallotForm({
       <Card>
         <div className="grid gap-4 md:grid-cols-[1fr_auto]">
           <div className="space-y-1">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Result</p>
+            <h2 className="text-sm font-bold">Result</h2>
             {validation.winnerTeamId ? (
               <p className="text-sm">
                 <span className="font-semibold">
@@ -166,7 +166,7 @@ export function BallotForm({
             ) : (
               <p className="text-sm text-muted-foreground">
                 {tied && !scores.allowDraws
-                  ? "Totals are tied — adjust the scores."
+                  ? "Totals are tied. Adjust the scores."
                   : "Enter every score to see the result."}
               </p>
             )}
@@ -226,7 +226,7 @@ export function BallotForm({
             {pending ? "Saving…" : "Save and confirm"}
           </Button>
         ) : null}
-        <Button type="text" disabled={pending} onClick={() => router.push(returnTo)}>
+        <Button disabled={pending} onClick={() => router.push(returnTo)}>
           Cancel
         </Button>
       </div>
@@ -276,7 +276,7 @@ function SidePanel({
 
   return (
     <Card
-      className={cn(winner && "border-emerald-600!")}
+      className={cn(winner && "bg-success-tint!")}
       styles={{ body: { padding: 0 } }}
       title={
         <div className="py-2">
@@ -288,12 +288,12 @@ function SidePanel({
         <span className="text-sm tabular-nums">
           Total <span className="text-lg font-semibold">{total || "—"}</span>
           {winner ? (
-            <span className="ml-2 text-xs font-medium text-emerald-700">Winner</span>
+            <span className="ml-2 text-xs font-medium text-success">Winner</span>
           ) : null}
         </span>
       }
     >
-      <div className="divide-y">
+      <div className="pb-1">
         {speeches.map((speech, i) => {
           const error = fieldErrors[`${side}.${speech.position}`];
           const duplicate =
@@ -323,7 +323,7 @@ function SidePanel({
                     onChange={(e) => update(i, { ghost: e.target.checked })}
                   >
                     <span className="text-xs text-muted-foreground">
-                      Duplicate speech (iron-person) — not counted on the speaker tab
+                      Duplicate speech (iron-person), not counted on the speaker tab
                     </span>
                   </Checkbox>
                 ) : null}
@@ -347,7 +347,7 @@ function SidePanel({
           );
         })}
       </div>
-      <p className="border-t px-4 py-1.5 text-[11px] text-muted-foreground">
+      <p className="px-4 pb-3 text-xs text-muted-foreground">
         Scores {scores.min}–{scores.max} in steps of {scores.step}
       </p>
     </Card>

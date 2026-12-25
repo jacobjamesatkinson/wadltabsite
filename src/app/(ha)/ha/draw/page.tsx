@@ -1,7 +1,5 @@
 import { RoundNav } from "@/components/round-nav";
 import { EmptyNote } from "@/components/empty-note";
-import { Card } from "@/components/antd";
-import { LinkTabs } from "@/components/link-tabs";
 import { asc } from "drizzle-orm";
 import { db } from "@/db";
 import { rounds, venues } from "@/db/schema";
@@ -11,8 +9,6 @@ import { canManageVenue } from "@/lib/permissions";
 import { PageHeader } from "@/components/page-header";
 import { loadAllocationData } from "@/lib/adjudicators/load";
 import { formatDisplayDate, formatLocalDate, venueDebateDate } from "@/lib/roster/dates";
-import { cn } from "@/lib/utils";
-
 export default async function HaDrawPage({
   searchParams,
 }: {
@@ -53,7 +49,7 @@ export default async function HaDrawPage({
     selected ? venueMeta.get(selected.id)?.address?.trim() : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
   const venueHref = (venueId: string) => `/ha/draw?round=${active!.id}&venue=${venueId}`;
 
   const allocated = data
@@ -79,7 +75,7 @@ export default async function HaDrawPage({
           title={active ? `${active.name} allocations` : "Draw & assignments"}
           description={
             active
-              ? `${total} room${total === 1 ? "" : "s"} · ${allocated} allocated · ${data?.adjudicators.length ?? 0} adjudicators — same allocation tools as admin`
+              ? `${total} room${total === 1 ? "" : "s"}, ${allocated} allocated, ${data?.adjudicators.length ?? 0} adjudicators`
               : "Create a draw before assigning adjudicators."
           }
         />
@@ -90,45 +86,23 @@ export default async function HaDrawPage({
           <EmptyNote>There are no debates to allocate in this round.</EmptyNote>
         ) : (
           <>
-            <LinkTabs
-              ariaLabel="Venues"
-              activeHref={selected ? venueHref(selected.id) : undefined}
-              items={venuesSorted.map((v) => {
-                const done = v.cells.filter((c) => c.assignments.length > 0).length;
-                return {
-                  href: venueHref(v.id),
-                  label: (
-                    <>
-                      {v.name}{" "}
-                      <span
-                        className={cn(
-                          "text-xs tabular-nums",
-                          done === v.cells.length ? "text-emerald-700" : "text-muted-foreground"
-                        )}
-                      >
-                        {done}/{v.cells.length}
-                      </span>
-                    </>
-                  ),
-                };
-              })}
-            />
-
             {selected ? (
-              <Card
-                title={
-                  <div className="py-3">
-                    <h2 className="text-lg font-semibold">{selected.name}</h2>
-                    {selectedSubtitle ? (
-                      <p className="text-sm font-normal whitespace-normal text-muted-foreground">
-                        {selectedSubtitle}
-                      </p>
-                    ) : null}
-                  </div>
-                }
-              >
-                <AllocationGrid data={data} venueId={selected.id} />
-              </Card>
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-lg font-semibold">{selected.name}</h2>
+                  {selectedSubtitle ? (
+                    <p className="text-sm text-muted-foreground">{selectedSubtitle}</p>
+                  ) : null}
+                </div>
+                <AllocationGrid
+                  data={{ ...data, venues: venuesSorted }}
+                  venueId={selected.id}
+                  roundName={active.name}
+                  dateLabel={selectedDate ? formatDisplayDate(selectedDate) : null}
+                  statusLabel={active.drawStatus === "published" ? "Published" : "Draft"}
+                  venueLinks={Object.fromEntries(venuesSorted.map((v) => [v.id, venueHref(v.id)]))}
+                />
+              </section>
             ) : null}
           </>
         )}

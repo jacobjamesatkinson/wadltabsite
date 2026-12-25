@@ -1,9 +1,9 @@
 "use client";
 
-import { Tag } from "antd";
 import Link from "next/link";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
 import { DivisionChip } from "@/components/division-chip";
+import { StatusTag } from "@/components/status-tag";
 
 export type InstitutionTeamRow = {
   id: string;
@@ -28,12 +28,7 @@ export function InstitutionTeamsTable({ rows }: { rows: InstitutionTeamRow[] }) 
           accessorKey: "name",
           label: "Team",
           cell: (row) => (
-            <Link
-              href={`/admin/teams/${row.id}`}
-              className="font-medium underline-offset-4 hover:underline"
-            >
-              {row.name}
-            </Link>
+            <Link href={`/admin/teams/${row.id}`}>{row.name}</Link>
           ),
         },
         {
@@ -51,7 +46,7 @@ export function InstitutionTeamsTable({ rows }: { rows: InstitutionTeamRow[] }) 
           label: "Status",
           variant: "select",
           cell: (row) => (
-            <Tag color={row.status === "active" ? "success" : "default"}>{row.status}</Tag>
+            <StatusTag status={row.status} />
           ),
         },
       ]}

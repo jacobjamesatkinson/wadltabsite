@@ -27,7 +27,7 @@ export function TeamPrivateLink({
     <Card>
       <div className="space-y-3">
         <div>
-          <h2 className="text-sm font-semibold">Private team URL</h2>
+          <h2 className="text-base font-semibold">Private team URL</h2>
           <p className="text-xs text-muted-foreground">
             This link stays the same until you regenerate it.
           </p>

@@ -1,25 +1,22 @@
-import { Card, Statistic } from "@/components/antd";
+import { cn } from "@/lib/utils";
 
-/** Compact row of figures for one panel. */
+/** One row of figures. */
 export function StatStrip({
   items,
 }: {
   items: { label: string; value: string | number; warn?: boolean; extra?: React.ReactNode }[];
 }) {
   return (
-    <Card size="small">
-      <div className="flex flex-wrap gap-x-10 gap-y-4">
-        {items.map((item) => (
-          <div key={item.label}>
-            <Statistic
-              title={item.label}
-              value={item.value}
-              styles={{ content: { fontSize: 20, color: item.warn ? "#ad6800" : undefined } }}
-            />
-            {item.extra}
-          </div>
-        ))}
-      </div>
-    </Card>
+    <dl className="flex flex-wrap gap-x-12 gap-y-4 rounded-lg bg-white p-4">
+      {items.map((item) => (
+        <div key={item.label}>
+          <dt className="text-xs text-muted-foreground">{item.label}</dt>
+          <dd className={cn("text-xl font-semibold tabular-nums", item.warn && "text-warning")}>
+            {item.value}
+          </dd>
+          {item.extra ? <dd>{item.extra}</dd> : null}
+        </div>
+      ))}
+    </dl>
   );
 }

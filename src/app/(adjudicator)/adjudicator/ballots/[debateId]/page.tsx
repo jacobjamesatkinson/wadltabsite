@@ -32,7 +32,7 @@ export default async function AdjudicatorBallotPage({
     <div className="space-y-6">
       <PageHeader
         title={`${debate.affirmative?.name ?? "—"} v ${debate.negative?.name ?? "—"}`}
-        description={`${debate.roundName} · ${debate.venue} · ${debate.timeslot} · Room ${debate.room}`}
+        description={`${debate.roundName}, ${debate.venue}, ${debate.timeslot}, room ${debate.room}`}
         actions={<LinkButton href={returnTo}>Back</LinkButton>}
       />
       {!debate.affirmative || !debate.negative ? (

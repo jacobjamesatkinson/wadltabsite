@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 import { TeamPortalShell } from "@/components/layout/team-portal-shell";
-import type { ClientNavItem } from "@/components/nav/nav-config";
+import type { NavItem } from "@/components/nav/nav-config";
 import { loadTeamPortal } from "@/lib/team-portal/load";
 
 export default async function TeamPortalLayout({
@@ -15,7 +15,7 @@ export default async function TeamPortalLayout({
   const { token } = await params;
   const ctx = await loadTeamPortal(token);
   const base = `/team/${token}`;
-  const items: ClientNavItem[] = [
+  const items: NavItem[] = [
     { title: "Draw", href: `${base}/draw`, icon: "CalendarDays" },
     { title: "Speakers", href: `${base}/speakers`, icon: "Users" },
     { title: "Results", href: `${base}/results`, icon: "ClipboardList" },
@@ -23,7 +23,6 @@ export default async function TeamPortalLayout({
 
   return (
     <TeamPortalShell
-      title={ctx.displayName}
       teamLabel={ctx.displayName}
       items={items}
     >

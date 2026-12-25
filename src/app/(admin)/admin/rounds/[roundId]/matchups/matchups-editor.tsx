@@ -63,9 +63,9 @@ function TeamChip({
       }}
       onClick={onSelect}
       className={cn(
-        "group flex min-w-0 cursor-grab items-center gap-1.5 rounded-md border bg-background px-2 text-sm active:cursor-grabbing",
+        "group flex min-w-0 cursor-grab items-center gap-1.5 rounded bg-muted px-2 text-sm active:cursor-grabbing",
         dense ? "h-8" : "h-9",
-        selected && "border-foreground ring-2 ring-foreground/20",
+        selected && "outline-2 outline-foreground",
         onSelect && "cursor-pointer"
       )}
       title={team.institutionName ?? undefined}
@@ -133,7 +133,7 @@ function Slot({
       }}
       className={cn(
         "min-w-0 transition-colors",
-        over && eligible && "bg-emerald-50",
+        over && eligible && "bg-primary",
         active && !eligible && "opacity-40"
       )}
       data-side={side}
@@ -143,15 +143,15 @@ function Slot({
         <TeamChip team={team} onRemove={onRemove} />
       ) : (
         <Button
-          type="dashed"
           block
+          type="dashed"
           onClick={onClickEmpty}
           className={cn(
-            "h-9! px-1! text-xs! text-muted-foreground",
-            active && eligible && "border-emerald-500 bg-emerald-50 text-emerald-800"
+            "h-9! px-1! text-xs!",
+            active && eligible && "bg-primary! text-foreground!"
           )}
         >
-          {active && eligible ? "Place here" : "Empty — drop a team"}
+          {active && eligible ? "Place here" : "Drop a team here"}
         </Button>
       )}
     </div>
@@ -204,7 +204,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
       t.venueId ? venueName.get(t.venueId) : "No venue",
       t.timeslotId ? slotLabel.get(t.timeslotId) : "No timeslot",
       t.divisionId ? divisionName.get(t.divisionId) : "No division",
-    ].join(" · ");
+    ].join(", ");
     const g = trayGroups.get(label) ?? { label, teams: [] };
     g.teams.push(t);
     trayGroups.set(label, g);
@@ -232,7 +232,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
           ] as string[];
           return (
             <section key={group.key} className="space-y-2">
-              <h2 className="flex items-baseline gap-2 text-sm font-semibold">
+              <h2 className="flex items-baseline gap-2 text-base font-semibold">
                 {group.venueName}
                 <span className="font-normal text-muted-foreground">{group.timeslotLabel}</span>
                 <span className="ml-auto text-xs font-normal text-muted-foreground">
@@ -240,9 +240,9 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                 </span>
               </h2>
 
-              <div className="overflow-x-auto rounded-lg border">
+              <div className="overflow-x-auto rounded-lg bg-white p-2">
                 <div className="min-w-[640px]">
-                  <div className="grid grid-cols-[84px_40px_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,100px)_32px] items-center gap-2 border-b bg-muted/40 px-2 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                  <div className="grid grid-cols-[84px_40px_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,100px)_32px] items-center gap-2 px-2 pt-2.5 pb-1 text-xs font-bold">
                     <span>Room</span>
                     <span className="text-right">Brkt</span>
                     <span>Affirmative</span>
@@ -256,7 +256,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                     return (
                       <div
                         key={d.id}
-                        className="grid grid-cols-[84px_40px_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,100px)_32px] items-center gap-2 border-b px-2 py-1.5 last:border-b-0"
+                        className="grid grid-cols-[84px_40px_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,100px)_32px] items-center gap-2 px-2 py-1"
                       >
                         <Select
                           size="small"
@@ -331,7 +331,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                               title: "Remove this room?",
                               content: "Its teams return to the tray.",
                               okText: "Remove",
-                              okButtonProps: { danger: true },
+                              okButtonProps: { color: "default", variant: "solid" },
                               onOk: remove,
                             });
                           }}
@@ -342,7 +342,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                     );
                   })}
 
-                  <div className="flex items-center gap-2 border-t bg-muted/20 px-2 py-1.5">
+                  <div className="flex items-center gap-2 px-2 pt-1 pb-2">
                     {addingFor === group.key ? (
                       <>
                         <Select
@@ -373,13 +373,12 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                         >
                           Add
                         </Button>
-                        <Button size="small" type="text" onClick={() => setAddingFor(null)}>
+                        <Button size="small" onClick={() => setAddingFor(null)}>
                           Cancel
                         </Button>
                       </>
                     ) : (
                       <Button
-                        type="text"
                         size="small"
                         icon={<PlusOutlined />}
                         onClick={() => {
@@ -399,15 +398,14 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
 
         {view.byes.length > 0 ? (
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold">Byes</h2>
-            <ul className="divide-y rounded-lg border">
+            <h2 className="text-base font-semibold">Byes</h2>
+            <ul className="rounded-lg bg-white">
               {view.byes.map((b) => (
                 <li key={b.id} className="flex items-center gap-3 px-3 py-2 text-sm">
                   <span className="font-medium">{b.team.name}</span>
                   <span className="text-xs text-muted-foreground">{b.reason}</span>
                   <Button
                     size="small"
-                    type="text"
                     className="ml-auto"
                     onClick={() => run(() => removeBye(b.id), "Bye removed")}
                   >
@@ -420,11 +418,11 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
         ) : null}
       </div>
 
-      <aside className="xl:sticky xl:top-4 xl:self-start">
-        <div className="rounded-lg border">
-          <div className="space-y-2 border-b p-3">
+      <aside className="xl:sticky xl:top-16 xl:self-start">
+        <div className="rounded-lg bg-white">
+          <div className="space-y-2 p-3">
             <div className="flex items-baseline justify-between">
-              <h2 className="text-sm font-semibold">Unallocated teams</h2>
+              <h2 className="text-base font-semibold">Unallocated teams</h2>
               <span className="text-xs tabular-nums text-muted-foreground">
                 {view.unallocated.length}
               </span>
@@ -450,7 +448,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
             ) : null}
             {[...trayGroups.values()].map((g) => (
               <div key={g.label} className="space-y-1">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-bold">
                   {g.label}
                 </p>
                 {g.teams.map((t) => (

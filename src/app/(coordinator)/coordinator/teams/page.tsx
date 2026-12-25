@@ -69,7 +69,7 @@ export default async function CoordinatorTeamsPage() {
     <div className="space-y-6">
       <PageHeader
         title="My teams"
-        description="Teams at your institutions — open a team to manage speakers"
+        description="Open a team to manage its speakers"
       />
       {rows.length === 0 ? (
         <EmptyNote>No teams at your institutions yet</EmptyNote>

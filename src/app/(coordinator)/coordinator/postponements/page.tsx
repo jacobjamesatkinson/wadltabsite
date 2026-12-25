@@ -1,4 +1,4 @@
-import { Tag } from "@/components/antd";
+import { StatusTag } from "@/components/status-tag";
 import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { debates, postponementRequests, teams } from "@/db/schema";
@@ -58,7 +58,7 @@ export default async function PostponementsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Postponement requests"
-        description="Requests are recorded for admin review and never auto-change the draw"
+        description="An admin reviews each request. The draw does not change until they edit it."
       />
       <PostponementForm
         debates={myDebates.map((d) => ({
@@ -76,7 +76,7 @@ export default async function PostponementsPage() {
             debateLabel.get(r.debateId) ?? "—",
             r.reason,
             <div key="status">
-              <Tag>{r.status}</Tag>
+              <StatusTag key="status" status={r.status} />
               {r.decisionNotes ? (
                 <p className="mt-1 text-xs text-muted-foreground">{r.decisionNotes}</p>
               ) : null}

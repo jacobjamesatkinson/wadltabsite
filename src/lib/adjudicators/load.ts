@@ -7,6 +7,7 @@ import {
   adjudicatorProfiles,
   competitionTimeslots,
   debates,
+  divisions,
   institutionMemberships,
   institutions,
   normalizeCompetitionConfig,
@@ -40,6 +41,7 @@ export type AllocationCell = {
   negativeTeamId: string | null;
   institutionIds: string[];
   bracket: number;
+  division: string | null;
   assignments: AllocationAssignment[];
 };
 
@@ -99,6 +101,7 @@ export async function loadAllocationData(roundId: string): Promise<AllocationDat
     availRows,
     assignmentRows,
     allAssignments,
+    divisionRows,
   ] = await Promise.all([
     db
       .select()
@@ -119,7 +122,9 @@ export async function loadAllocationData(roundId: string): Promise<AllocationDat
       ? db.select().from(adjudicatorAssignments).where(inArray(adjudicatorAssignments.debateId, debateIds))
       : Promise.resolve([]),
     db.select({ adjudicatorId: adjudicatorAssignments.adjudicatorId }).from(adjudicatorAssignments),
+    db.select().from(divisions).where(eq(divisions.competitionId, competition.id)),
   ]);
+  const divisionName = new Map(divisionRows.map((d) => [d.id, d.name]));
 
   const userName = new Map(users.map((u) => [u.id, u.name]));
   const teamMap = new Map(teamRows.map((t) => [t.id, t]));
@@ -154,6 +159,7 @@ export async function loadAllocationData(roundId: string): Promise<AllocationDat
       negativeTeamId: d.negativeTeamId,
       institutionIds: [aff?.institutionId, neg?.institutionId].filter(Boolean) as string[],
       bracket: d.bracket ?? 0,
+      division: d.divisionId ? (divisionName.get(d.divisionId) ?? null) : null,
       assignments: assignmentsByDebate.get(d.id) ?? [],
     };
   };

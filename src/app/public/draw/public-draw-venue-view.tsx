@@ -3,7 +3,7 @@
 import { Button, Card, Input, Select, Table, type TableColumnsType } from "antd";
 import { EmptyNote } from "@/components/empty-note";
 import { useMemo, useState } from "react";
-import { CloseOutlined, EnvironmentOutlined } from "@ant-design/icons";
+import { CloseOutlined } from "@ant-design/icons";
 import { DivisionChip } from "@/components/division-chip";
 import type { PublicDrawRow } from "./types";
 
@@ -223,7 +223,6 @@ export function PublicDrawVenueView({
         />
         {hasFilters ? (
           <Button
-            type="dashed"
             icon={<CloseOutlined />}
             onClick={() => {
               setVenues([]);
@@ -244,16 +243,14 @@ export function PublicDrawVenueView({
           {grouped.map((group) => {
             const meta = [group.date !== "—" ? group.date : null, group.address || null]
               .filter(Boolean)
-              .join(" · ");
+              .join(", ");
             return (
               <Card
                 key={group.venue}
-                styles={{ body: { padding: 0 } }}
+                styles={{ body: { padding: "0 16px 16px" } }}
                 title={
                   <div className="py-3 whitespace-normal">
-                    <h2 className="text-lg font-semibold">
-                      <EnvironmentOutlined /> {group.venue}
-                    </h2>
+                    <h2 className="text-lg font-semibold">{group.venue}</h2>
                     {meta ? (
                       <p className="text-sm font-normal text-muted-foreground">{meta}</p>
                     ) : null}
@@ -262,7 +259,7 @@ export function PublicDrawVenueView({
               >
                 {group.slots.map((slot) => (
                   <div key={`${group.venue}-${slot.label}`}>
-                    <h3 className="bg-accent px-4 py-2 text-sm font-semibold">{slot.label}</h3>
+                    <h3 className="pt-3 pb-2 text-sm font-semibold">{slot.label}</h3>
                     <Table
                       size="medium"
                       rowKey="id"

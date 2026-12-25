@@ -4,6 +4,7 @@ import { App, Button, Checkbox, Input, Modal } from "antd";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createRoom, updateRoom } from "@/app/actions/venues";
+import { EditIconButton } from "@/components/row-actions";
 import { unwrap } from "@/lib/action";
 
 export function RoomForm({ venueId }: { venueId: string }) {
@@ -55,17 +56,15 @@ export function RoomEditButton({
 
   return (
     <>
-      <Button
-        size="small"
+      <EditIconButton
+        label={`Edit room ${room.identifier}`}
         onClick={() => {
           setOpen(true);
 
           setIdentifier(room.identifier);
           setAvailable(room.available);
         }}
-      >
-        Edit
-      </Button>
+      />
       <Modal
         open={open}
         onCancel={() => setOpen(false)}

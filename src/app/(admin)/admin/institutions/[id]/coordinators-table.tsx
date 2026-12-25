@@ -1,7 +1,7 @@
 "use client";
 
-import { Tag } from "antd";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
+import { StatusTag } from "@/components/status-tag";
 
 export type CoordinatorRow = {
   id: string;
@@ -25,7 +25,7 @@ export function CoordinatorsTable({ rows }: { rows: CoordinatorRow[] }) {
           label: "Status",
           variant: "select",
           cell: (row) => (
-            <Tag color={row.status === "active" ? "success" : "default"}>{row.status}</Tag>
+            <StatusTag status={row.status} />
           ),
         },
         {

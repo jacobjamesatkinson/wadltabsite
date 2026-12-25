@@ -1,10 +1,15 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { deleteTeams } from "@/app/actions/teams";
+import { DeleteButton } from "@/components/delete-button";
 import { EntityDataTable } from "@/components/data-table/entity-data-table";
 import { DivisionChip } from "@/components/division-chip";
+import { actionsColumn } from "@/components/row-actions";
+import { StatusTag } from "@/components/status-tag";
 import { unwrap } from "@/lib/action";
+import { TeamForm, type TeamFormProps } from "./team-form";
 
 export type TeamTableRow = {
   id: string;
@@ -19,9 +24,40 @@ export type TeamTableRow = {
   record: string;
   speakers: number;
   status: string;
+  /** Stored values, for the edit form. */
+  team: NonNullable<TeamFormProps["team"]>;
 };
 
-export function TeamsTable({ rows }: { rows: TeamTableRow[] }) {
+type TeamFormOptions = Pick<
+  TeamFormProps,
+  "competitionId" | "institutions" | "divisions" | "venues" | "timeslots"
+>;
+
+export function TeamsTable({
+  rows,
+  formOptions,
+}: {
+  rows: TeamTableRow[];
+  formOptions: TeamFormOptions;
+}) {
+  const trailingColumn = useMemo(
+    () =>
+      actionsColumn<TeamTableRow>((row) => (
+        <>
+          <TeamForm {...formOptions} team={row.team} iconTrigger />
+          <DeleteButton
+            iconOnly
+            label={`Delete ${row.name}`}
+            confirmTitle={`Delete ${row.name}?`}
+            onDelete={async () => {
+              unwrap(await deleteTeams([row.id]));
+            }}
+          />
+        </>
+      )),
+    [formOptions]
+  );
+
   return (
     <EntityDataTable
       data={rows}
@@ -34,18 +70,14 @@ export function TeamsTable({ rows }: { rows: TeamTableRow[] }) {
           unwrap(await deleteTeams(ids));
         },
       }}
+      trailingColumn={trailingColumn}
       columns={[
         {
           id: "name",
           accessorKey: "name",
           label: "Team",
           cell: (row) => (
-            <Link
-              href={`/admin/teams/${row.id}`}
-              className="font-medium underline-offset-4 hover:underline"
-            >
-              {row.name}
-            </Link>
+            <Link href={`/admin/teams/${row.id}`}>{row.name}</Link>
           ),
         },
         { id: "institution", accessorKey: "institution", label: "Institution" },
@@ -75,6 +107,7 @@ export function TeamsTable({ rows }: { rows: TeamTableRow[] }) {
           accessorKey: "status",
           label: "Status",
           variant: "select",
+          cell: (row) => <StatusTag status={row.status} />,
         },
       ]}
     />

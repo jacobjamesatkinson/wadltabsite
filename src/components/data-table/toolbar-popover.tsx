@@ -64,7 +64,7 @@ export function ToolbarPopover({
         }}
       >
         {label}
-        {count > 0 ? <Tag className="me-0!">{count}</Tag> : null}
+        {count > 0 ? <Tag className="me-0! bg-white!">{count}</Tag> : null}
       </Button>
     </Popover>
   );

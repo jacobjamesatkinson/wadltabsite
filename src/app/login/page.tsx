@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getAuthContext, homePathFor } from "@/lib/auth/session";
 import { db } from "@/db";
 import { hashToken } from "@/lib/tokens";
+import { SiteTopBar } from "@/components/site-top-bar";
 import { AcceptInviteForm } from "./accept-invite-form";
 import { LoginForm } from "./login-form";
 
@@ -23,7 +24,14 @@ export default async function LoginPage({
           gt(t.expiresAt, new Date())
         ),
     });
-    if (invitation) return <AcceptInviteForm token={invite} email={invitation.email} />;
+    if (invitation) {
+      return (
+        <>
+          <SiteTopBar />
+          <AcceptInviteForm token={invite} email={invitation.email} />
+        </>
+      );
+    }
   }
 
   const ctx = await getAuthContext();
@@ -32,6 +40,8 @@ export default async function LoginPage({
     if (dest) redirect(dest);
   }
   return (
+    <>
+    <SiteTopBar />
     <LoginForm
       notice={
         invite
@@ -39,5 +49,6 @@ export default async function LoginPage({
           : undefined
       }
     />
+    </>
   );
 }

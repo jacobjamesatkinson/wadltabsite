@@ -19,7 +19,6 @@ export default async function HaVenuesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Venue management"
-        description="Logical room layout — floor plans optional"
       />
       {venues.map((v) => {
         const venueRooms = rooms.filter((r) => r.venueId === v.id);
@@ -33,12 +32,13 @@ export default async function HaVenuesPage() {
                 <p className="text-sm font-normal text-muted-foreground">
                   {[v.address, v.rosterDay ? `Roster: ${v.rosterDay}` : null]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .join(", ")}
                 </p>
               </div>
             }
           >
             <StaticTable
+              bare
               ariaLabel={`${v.name} rooms`}
               emptyText="No rooms yet"
               columns={[{ title: "Room" }, { title: "Available" }]}

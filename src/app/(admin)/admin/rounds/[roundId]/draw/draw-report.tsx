@@ -43,7 +43,7 @@ export function DrawReportView({
           showIcon
           title={`${SEVERITY[severity].label} (${issues.length})`}
           description={
-            <ul className={cn("divide-y", compact && "max-h-64 overflow-y-auto")}>
+            <ul className={cn(compact && "max-h-64 overflow-y-auto")}>
               {issues.map((issue, i) => (
                 <li
                   key={`${issue.code}-${i}`}

@@ -70,7 +70,7 @@ export default async function AvailabilityPage() {
             </span>
           }
         >
-          <ul className="divide-y">
+          <ul>
             {slots.map((s) => (
               <li key={s.id} className="flex items-center justify-between px-4 py-2.5">
                 <p className="font-medium">{formatTimeslotTime(s.startsAt)}</p>

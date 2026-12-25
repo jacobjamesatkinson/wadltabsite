@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { competitionTimeslots, institutionMemberships, teams, user, userRoles } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
-import { LinkButton } from "@/components/link-button";
+import { PageCrumb } from "@/components/layout/breadcrumbs";
 import { ensureSiteCompetition } from "@/lib/competition";
 import { compareTeamNames, formatTeamDisplayName } from "@/lib/teams/display-name";
 import { TeamForm } from "../../teams/team-form";
@@ -81,30 +80,18 @@ export default async function InstitutionDetailPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <Link href="/admin/institutions" className="hover:text-foreground">
-          Institutions
-        </Link>
-        <span>/</span>
-        <span className="text-foreground">{institution.name}</span>
-      </div>
-
+      <PageCrumb label={institution.name} />
       <PageHeader
         title={institution.name}
-        description={`${institution.shortName} · ${institution.status}`}
+        description={`${institution.shortName}, ${institution.status}`}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <InstitutionForm institution={institution} />
-            <LinkButton href="/admin/institutions" size="small">
-              Back
-            </LinkButton>
-          </div>
+          <InstitutionForm institution={institution} />
         }
       />
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Coordinators</h2>
+          <h2 className="text-base font-semibold">Coordinators</h2>
           <InstitutionCoordinatorForm
             institutionId={institution.id}
             availableUsers={availableUsers}
@@ -115,7 +102,7 @@ export default async function InstitutionDetailPage({
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Teams</h2>
+          <h2 className="text-base font-semibold">Teams</h2>
           <TeamForm
             competitionId={competition.id}
             institutions={[institutionOpt]}

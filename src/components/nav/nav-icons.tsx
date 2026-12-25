@@ -11,15 +11,18 @@ import {
   EnvironmentOutlined,
   EyeOutlined,
   FileTextOutlined,
+  FormOutlined,
   ProfileOutlined,
   SafetyOutlined,
   SettingOutlined,
   SwapOutlined,
+  TableOutlined,
   TeamOutlined,
   TrophyOutlined,
   UnorderedListOutlined,
   UploadOutlined,
   UserOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 import type { NavIconName } from "./nav-config";
 
@@ -43,6 +46,9 @@ const icons: Record<NavIconName, typeof DashboardOutlined> = {
   Shuffle: SwapOutlined,
   CheckCircle2: CheckCircleOutlined,
   Upload: UploadOutlined,
+  Form: FormOutlined,
+  Table: TableOutlined,
+  Warning: WarningOutlined,
 };
 
 export function NavIcon({ name }: { name: NavIconName }) {

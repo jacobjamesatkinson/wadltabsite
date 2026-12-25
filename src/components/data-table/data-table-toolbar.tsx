@@ -26,7 +26,6 @@ export function DataTableToolbar<TData extends RowData>({
               ))}
             {filters.length > 0 ? (
               <Button
-                type="dashed"
                 icon={<CloseOutlined />}
                 aria-label="Reset filters"
                 onClick={() => {

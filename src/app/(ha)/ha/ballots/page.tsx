@@ -104,7 +104,7 @@ export default async function HaBallotsPage({
           title={active ? `${active.name} ballots` : "Ballots"}
           description={
             active
-              ? `${confirmed} confirmed · ${unconfirmed} awaiting confirmation · filter by institution, venue, timeslot, or division`
+              ? `${confirmed} confirmed, ${unconfirmed} awaiting confirmation`
               : "Create a draw before reviewing ballots."
           }
         />
