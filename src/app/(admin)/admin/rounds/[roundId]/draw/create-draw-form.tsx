@@ -212,7 +212,7 @@ export function CreateDrawForm({
           title={
             <Checkbox checked={force} onChange={(e) => setForce(e.target.checked)}>
               Create the draw anyway and leave rooms unassigned where a venue is short. You can
-              assign rooms on the Matchups page.
+              assign rooms on this page once the draw is created.
             </Checkbox>
           }
         />

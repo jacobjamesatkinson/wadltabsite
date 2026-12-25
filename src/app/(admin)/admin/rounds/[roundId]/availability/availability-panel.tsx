@@ -2,6 +2,7 @@
 
 import { App, Card, Progress, Switch } from "antd";
 import { LinkButton } from "@/components/link-button";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
@@ -53,8 +54,17 @@ function AvailabilityCard({
         {items.map((item) => (
           <li key={item.id}>
             <label className="flex cursor-pointer items-center justify-between gap-3 py-2 pe-2 text-sm">
-              <span className={cn("truncate", !item.available && "text-muted-foreground")}>
-                {item.name}
+              <span className="min-w-0">
+                <span
+                  className={cn("block truncate", !item.available && "text-muted-foreground")}
+                >
+                  {item.name}
+                </span>
+                {item.note && item.href ? (
+                  <Link href={item.href} className="plain-link block text-xs text-muted-foreground!">
+                    {item.note}
+                  </Link>
+                ) : null}
               </span>
               <Switch
                 size="small"

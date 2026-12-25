@@ -52,12 +52,12 @@ Use sentence case. No all-caps labels or wide letter spacing.
 
 ## Buttons
 
-There are three, all with 2px corners:
+There are three, all with 8px corners (6px when small):
 
 | Look | Code | Use |
 |------|------|-----|
 | Yellow with black text | `type="primary"` | The main action. One per screen or dialog. |
-| Black outline | default | Everything else |
+| White with a light grey outline | default | Everything else |
 | Black with white text | `color="default" variant="solid"` | Confirming a delete, actions on the selection bar |
 
 No red, grey or text-only buttons. Icon-only buttons in table rows have no outline and need a label naming the record, such as "Delete Aquinas 1". Always ask for confirmation before deleting.

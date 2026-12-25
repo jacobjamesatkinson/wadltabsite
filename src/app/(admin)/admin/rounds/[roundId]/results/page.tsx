@@ -3,7 +3,8 @@ import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { ballots, user } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
-import { loadDrawView } from "@/lib/draw/view";
+import { panelNames } from "@/lib/adjudicators/roles";
+import { loadDrawView, type DrawViewBye, type DrawViewDebate } from "@/lib/draw/view";
 import { RoundStepNav } from "../round-step-nav";
 import { ResultsDataTable, type ResultsRow } from "./results-table";
 
@@ -29,7 +30,7 @@ export default async function RoundResultsPage({
   const adjNameById = new Map<string, string>();
   for (const d of debates) for (const a of d.adjudicators) adjNameById.set(a.id, a.name);
 
-  const rows: ResultsRow[] = debates.map((d) => {
+  const debateRow = (d: DrawViewDebate): ResultsRow => {
     const mine = ballotRows.filter((b) => b.debateId === d.id).sort((a, b) => b.version - a.version);
     const live = mine.find((b) => !b.discarded && b.status === "accepted") ?? mine.find((b) => !b.discarded && b.status === "submitted") ?? null;
     const status: ResultsRow["status"] = !live ? "none" : live.status === "accepted" ? "confirmed" : "unconfirmed";
@@ -44,6 +45,7 @@ export default async function RoundResultsPage({
     return {
       id: d.id,
       roundId,
+      roundName: round.name,
       status,
       version: live?.version ?? null,
       versions: mine.length,
@@ -57,11 +59,38 @@ export default async function RoundResultsPage({
       negative: d.negative?.name ?? "Missing",
       incomplete: !d.affirmative || !d.negative,
       winnerSide,
-      adjudicators: d.adjudicators.map((a) => a.name).join(", ") || "—",
+      adjudicators: panelNames(d.adjudicators) || "—",
       score: live ? `${live.affirmativePoints ?? "—"}–${live.negativePoints ?? "—"}` : "—",
       ballotId: live?.id ?? null,
     };
+  };
+  // Byes are listed as extra debates, but there is nothing to enter or confirm.
+  const byeRow = (b: DrawViewBye): ResultsRow => ({
+    id: b.id,
+    roundId,
+    roundName: round.name,
+    status: "bye",
+    version: null,
+    versions: 0,
+    enteredBy: "—",
+    enteredAt: "",
+    confirmedBy: null,
+    venue: b.venueName,
+    timeslot: b.timeslotLabel,
+    room: "",
+    affirmative: b.team.name,
+    negative: "Bye",
+    incomplete: false,
+    winnerSide: "none",
+    adjudicators: "—",
+    score: "Bye debate",
+    ballotId: null,
   });
+  // Same order as the draw page, so a bye sits with the debates at its venue and time.
+  const rows = (view?.groups ?? []).flatMap((g) => [
+    ...g.debates.map(debateRow),
+    ...g.byes.map(byeRow),
+  ]);
 
   const confirmed = rows.filter((r) => r.status === "confirmed").length;
   const unconfirmed = rows.filter((r) => r.status === "unconfirmed").length;
@@ -73,7 +102,7 @@ export default async function RoundResultsPage({
         title="Results"
         description={
           rows.length
-            ? `${confirmed} of ${rows.length} confirmed${unconfirmed ? `, ${unconfirmed} awaiting confirmation` : ""}. Enter a ballot per debate; a second person confirms it.`
+            ? `${confirmed} of ${debates.length} confirmed${unconfirmed ? `, ${unconfirmed} awaiting confirmation` : ""}. Enter a ballot per debate; a second person confirms it.`
             : "Create and release the draw before entering results."
         }
       />

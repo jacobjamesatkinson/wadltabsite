@@ -13,7 +13,7 @@ import {
 import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
-import { createId } from "@/lib/id";
+import { nextId } from "@/lib/next-id";
 import { requirePermission } from "@/lib/permissions";
 
 export const addRound = action(async (
@@ -29,7 +29,7 @@ export const addRound = action(async (
   const { requireMondayStart } = await import("@/lib/roster/dates");
   const monday = requireMondayStart(startDate);
 
-  const id = createId("rnd");
+  const id = await nextId("rounds");
   await db.insert(rounds).values({
     id,
     competitionId,
@@ -172,7 +172,7 @@ export const createDivision = action(async (input: {
       ? Math.max(...existing.map((d) => d.sortOrder)) + 1
       : 0);
 
-  const id = createId("div");
+  const id = await nextId("divisions");
   const chipColor = normalizeChipColor(input.chipColor);
   await db.insert(divisions).values({
     id,

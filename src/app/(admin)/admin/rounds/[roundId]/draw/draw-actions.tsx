@@ -33,7 +33,6 @@ export function DrawActions({
 
   return (
     <div className="flex flex-wrap gap-2">
-      <LinkButton href={`/admin/rounds/${roundId}/matchups`}>Edit matchups</LinkButton>
       <LinkButton href={`/admin/rounds/${roundId}/adjudicators`}>Allocate adjudicators</LinkButton>
       {drawStatus === "draft" ? (
         <Button

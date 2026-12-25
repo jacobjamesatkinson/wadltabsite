@@ -1,4 +1,5 @@
 import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { LOGIN_METHODS } from "../../lib/auth/login-method";
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -9,6 +10,8 @@ export const user = pgTable("user", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   status: text("status").notNull().default("active"), // active | disabled
+  /** Which step the sign-in page shows after the email. */
+  loginMethod: text("login_method", { enum: LOGIN_METHODS }).notNull().default("manual"),
 });
 
 export const session = pgTable("session", {

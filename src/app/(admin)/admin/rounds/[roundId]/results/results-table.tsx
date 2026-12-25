@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table/data-table";
@@ -7,13 +8,15 @@ import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-adv
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { BallotReviewActions } from "@/app/(admin)/admin/results/ballot-review-actions";
+import { ByeComment } from "@/components/bye-comment";
 import { StatusTag } from "@/components/status-tag";
 import { cn } from "@/lib/utils";
 
 export type ResultsRow = {
   id: string;
   roundId: string;
-  status: "none" | "unconfirmed" | "confirmed";
+  roundName: string;
+  status: "none" | "unconfirmed" | "confirmed" | "bye";
   version: number | null;
   versions: number;
   enteredBy: string;
@@ -56,6 +59,7 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
             { label: "No ballot", value: "none" },
             { label: "Unconfirmed", value: "unconfirmed" },
             { label: "Confirmed", value: "confirmed" },
+            { label: "Bye", value: "bye" },
           ],
         },
         enableColumnFilter: true,
@@ -77,6 +81,17 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
         id: "room",
         accessorKey: "room",
         header: "Room",
+        cell: ({ row }) =>
+          row.original.status === "bye" ? (
+            row.original.room
+          ) : (
+            <Link
+              href={`/admin/debates/${row.original.id}`}
+              aria-label={`Debate in room ${row.original.room}, ${row.original.timeslot}`}
+            >
+              {row.original.room}
+            </Link>
+          ),
         meta: { label: "Room", variant: "text" },
         enableColumnFilter: true,
       },
@@ -122,7 +137,12 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
         id: "score",
         accessorKey: "score",
         header: "Result",
-        cell: ({ row }) => <span className="tabular-nums">{row.original.score}</span>,
+        cell: ({ row }) =>
+          row.original.status === "bye" ? (
+            <ByeComment team={row.original.affirmative} round={row.original.roundName} />
+          ) : (
+            <span className="tabular-nums">{row.original.score}</span>
+          ),
         meta: { label: "Result", variant: "text" },
         enableColumnFilter: false,
       },
@@ -156,7 +176,9 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
         id: "actions",
         header: "Actions",
         cell: ({ row }) =>
-          row.original.incomplete ? (
+          row.original.status === "bye" ? (
+            <span className="text-xs text-muted-foreground">No ballot needed</span>
+          ) : row.original.incomplete ? (
             <span className="text-xs text-destructive">Fix matchup</span>
           ) : (
             <BallotReviewActions

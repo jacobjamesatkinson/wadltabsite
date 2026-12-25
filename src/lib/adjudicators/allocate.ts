@@ -1,146 +1,87 @@
-import type { CompetitionConfig } from "@/db/schema";
-
-export type AdjCandidate = {
-  id: string;
-  userId: string;
-  name: string;
-  /** Total assignments across the competition so far (for load balancing). */
-  assignmentCount: number;
-  /** Explicit conflicts. */
-  conflictInstitutionIds: string[];
-  conflictTeamIds: string[];
-  /** The adjudicator's own school (from an institution membership) — soft conflict. */
-  ownInstitutionIds: string[];
-  /** Timeslots (within this round) the adjudicator has marked unavailable. */
-  unavailableTimeslotIds: Set<string>;
-  /** Timeslots (within this round) the adjudicator is already judging in. */
-  lockedTimeslotIds: Set<string>;
-};
-
-export type DebateForAllocation = {
-  id: string;
-  venueId: string | null;
-  timeslotId: string | null;
-  affirmativeTeamId: string | null;
-  negativeTeamId: string | null;
-  institutionIds: string[];
-  bracket: number;
-  currentAssignmentCount: number;
-};
-
-export type AllocationResult = {
-  assignments: Array<{ debateId: string; adjudicatorId: string; role: string }>;
-  unfilledDebateIds: string[];
-  warnings: string[];
-};
-
-export type Eligibility = {
-  ok: boolean;
-  /** Hard reasons (cannot allocate). */
-  hard: string[];
-  /** Soft reasons (allowed, but flagged). */
-  soft: string[];
-};
-
-/** Why an adjudicator can or cannot take a debate. Shared by auto and manual allocation. */
-export function checkEligibility(adj: AdjCandidate, debate: DebateForAllocation): Eligibility {
-  const hard: string[] = [];
-  const soft: string[] = [];
-  if (!debate.timeslotId) hard.push("Debate has no timeslot");
-  if (debate.timeslotId && adj.lockedTimeslotIds.has(debate.timeslotId)) {
-    hard.push("Already judging another room in this timeslot");
-  }
-  if (debate.timeslotId && adj.unavailableTimeslotIds.has(debate.timeslotId)) {
-    hard.push("Marked unavailable for this timeslot");
-  }
-  for (const teamId of [debate.affirmativeTeamId, debate.negativeTeamId]) {
-    if (teamId && adj.conflictTeamIds.includes(teamId)) hard.push("Conflict with a team in this room");
-  }
-  if (debate.institutionIds.some((id) => adj.conflictInstitutionIds.includes(id))) {
-    hard.push("Conflict with a school in this room");
-  }
-  if (debate.institutionIds.some((id) => adj.ownInstitutionIds.includes(id))) {
-    soft.push("Own school is debating in this room");
-  }
-  return { ok: hard.length === 0, hard, soft };
-}
+import type { AllocationAdjudicator, AllocationCell, AllocationData } from "./load";
+import { isJudge } from "./roles";
+import { compareFit, compareStrength, findIssues, fitFor, type PanelChange, type PanelSeat } from "./rules";
 
 /**
- * Greedy allocation: higher brackets first, each room takes the least-loaded
- * eligible adjudicator, preferring those without a soft (own-school) conflict.
- * Anyone placed in a timeslot is locked out of that timeslot for the rest of
- * the run.
+ * Fill a venue's empty seats, leaving everyone already placed where they are.
+ *
+ * In each timeslot the best people who are free judge, and the highest rated of them takes
+ * the strongest room. "Best" is ranked the same way in every timeslot, so the same people
+ * stay all night unless they are unavailable or someone better can only do part of it.
  */
-export function allocateAdjudicators(params: {
-  debates: DebateForAllocation[];
-  adjudicators: AdjCandidate[];
-  config: CompetitionConfig;
-}): AllocationResult {
-  const { debates, adjudicators, config } = params;
-  const panelSize = Math.max(1, config.panelSize);
-  const assignments: AllocationResult["assignments"] = [];
-  const warnings: string[] = [];
-  const counts = new Map(adjudicators.map((a) => [a.id, a.assignmentCount]));
-  const locked = new Map(
-    adjudicators.map((a) => [a.id, new Set(a.lockedTimeslotIds)])
+export function allocateVenue(
+  data: AllocationData,
+  venueId: string
+): { changes: PanelChange[]; unfilled: number } {
+  const venue = data.venues.find((v) => v.id === venueId);
+  if (!venue) return { changes: [], unfilled: 0 };
+
+  const people = data.adjudicators
+    .map((adj) => fitFor(adj, venue))
+    .sort(compareFit)
+    .map((fit) => fit.adj);
+  const panels = new Map<string, PanelSeat[]>(
+    venue.cells.map((c) => [
+      c.debateId,
+      c.seats.map(({ adjudicatorId, role }) => ({ adjudicatorId, role })),
+    ])
   );
-
-  const sortedDebates = [...debates].sort(
-    (a, b) =>
-      a.currentAssignmentCount - b.currentAssignmentCount || b.bracket - a.bracket
-  );
-
-  for (const debate of sortedDebates) {
-    const needed = panelSize - debate.currentAssignmentCount;
-    if (needed <= 0) continue;
-    if (!debate.timeslotId) {
-      warnings.push(`A room has no timeslot and was skipped`);
-      continue;
-    }
-
-    const candidates = adjudicators
-      .map((adj) => ({
-        adj,
-        eligibility: checkEligibility(
-          { ...adj, lockedTimeslotIds: locked.get(adj.id) ?? adj.lockedTimeslotIds },
-          debate
-        ),
-      }))
-      .filter((c) => c.eligibility.ok)
-      .sort(
-        (a, b) =>
-          a.eligibility.soft.length - b.eligibility.soft.length ||
-          (counts.get(a.adj.id) ?? 0) - (counts.get(b.adj.id) ?? 0) ||
-          a.adj.name.localeCompare(b.adj.name)
-      );
-
-    let assigned = 0;
-    for (const { adj, eligibility } of candidates) {
-      if (assigned >= needed) break;
-      assignments.push({
-        debateId: debate.id,
-        adjudicatorId: adj.id,
-        role: assigned === 0 && debate.currentAssignmentCount === 0 ? "chair" : "panellist",
-      });
-      locked.get(adj.id)!.add(debate.timeslotId);
-      counts.set(adj.id, (counts.get(adj.id) ?? 0) + 1);
-      if (eligibility.soft.length > 0) {
-        warnings.push(`${adj.name}: ${eligibility.soft.join("; ")}`);
-      }
-      assigned++;
-    }
-
-    if (assigned < needed) {
-      warnings.push(`A room is short by ${needed - assigned} adjudicator(s)`);
-    }
+  /** Between equally strong rooms, people stay where they are. */
+  const lastRoom = new Map<string, string | null>();
+  for (const cell of venue.cells) {
+    for (const seat of cell.seats) lastRoom.set(seat.adjudicatorId, cell.roomId);
   }
 
-  const filled = new Map<string, number>();
-  for (const a of assignments) filled.set(a.debateId, (filled.get(a.debateId) ?? 0) + 1);
+  const judges = (cell: AllocationCell) =>
+    panels.get(cell.debateId)!.filter((s) => isJudge(s.role)).length;
+  const chaired = (cell: AllocationCell) =>
+    panels.get(cell.debateId)!.some((s) => s.role === "chair");
+  const canJudge = (adj: AllocationAdjudicator, cell: AllocationCell) =>
+    findIssues(adj, cell).length === 0;
 
-  const unfilledDebateIds = debates
-    .filter((d) => d.currentAssignmentCount + (filled.get(d.id) ?? 0) < panelSize)
-    .map((d) => d.id);
+  let unfilled = 0;
+  for (const slot of data.timeslots) {
+    const cells = venue.cells.filter((c) => c.timeslotId === slot.id).sort(compareStrength);
+    const busy = new Set(cells.flatMap((c) => c.seats.map((s) => s.adjudicatorId)));
 
-  return { assignments, unfilledDebateIds, warnings };
+    // Every room gets a chair before any gets a panellist.
+    for (let seat = 1; seat <= Math.max(1, data.panelSize); seat++) {
+      const open = cells.filter((c) => judges(c) < seat || (seat === 1 && !chaired(c)));
+      const free = people.filter((a) => !busy.has(a.id) && open.some((c) => canJudge(a, c)));
+      const working = free
+        .slice(0, open.length)
+        .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+      const kept = new Set(working.map((a) => lastRoom.get(a.id)));
+
+      // Anyone after `working` only matters when a conflict leaves a room without a judge.
+      for (const adj of [...working, ...free.slice(open.length)]) {
+        const options = open.filter((c) => canJudge(adj, c));
+        const best = options[0];
+        if (!best) continue;
+        const equal = options.filter(
+          (c) => c.strength === best.strength && c.bracket === best.bracket
+        );
+        const cell =
+          equal.find((c) => c.roomId !== null && c.roomId === lastRoom.get(adj.id)) ??
+          equal.find((c) => !kept.has(c.roomId)) ??
+          best;
+        panels.get(cell.debateId)!.push({
+          adjudicatorId: adj.id,
+          role: chaired(cell) ? "panellist" : "chair",
+        });
+        busy.add(adj.id);
+        lastRoom.set(adj.id, cell.roomId);
+        open.splice(open.indexOf(cell), 1);
+      }
+      unfilled += open.length;
+    }
+  }
+  unfilled += venue.cells.filter((c) => !c.timeslotId && c.seats.length === 0).length;
+
+  const changes = venue.cells.flatMap((cell) => {
+    const after = panels.get(cell.debateId)!;
+    const before = after.slice(0, cell.seats.length);
+    return after.length > before.length ? [{ debateId: cell.debateId, before, after }] : [];
+  });
+  return { changes, unfilled };
 }

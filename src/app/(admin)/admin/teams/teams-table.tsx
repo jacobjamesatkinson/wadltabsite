@@ -14,7 +14,6 @@ import { TeamForm, type TeamFormProps } from "./team-form";
 export type TeamTableRow = {
   id: string;
   name: string;
-  identifier: string;
   institution: string;
   division: string;
   divisionSort: number;

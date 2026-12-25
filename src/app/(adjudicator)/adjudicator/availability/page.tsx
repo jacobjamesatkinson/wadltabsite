@@ -1,12 +1,10 @@
-import { Alert, Card } from "@/components/antd";
-import { asc, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { adjudicatorAvailability, competitionTimeslots, rounds } from "@/db/schema";
+import { Alert } from "@/components/antd";
+import { AvailabilityCalendar } from "@/components/availability-calendar";
 import { PageHeader } from "@/components/page-header";
+import { db } from "@/db";
+import { loadNights } from "@/lib/adjudicators/nights";
 import { requireAuth } from "@/lib/auth/session";
-import { ensureSiteCompetition } from "@/lib/competition";
-import { formatTimeslotTime } from "@/lib/timeslots/format";
-import { AvailabilityToggle } from "./availability-toggle";
+import { formatLocalDate } from "@/lib/roster/dates";
 
 export default async function AvailabilityPage() {
   const ctx = await requireAuth();
@@ -26,66 +24,20 @@ export default async function AvailabilityPage() {
     );
   }
 
-  const competition = await ensureSiteCompetition();
-  const [roundRows, slots, avail] = await Promise.all([
-    db
-      .select()
-      .from(rounds)
-      .where(eq(rounds.competitionId, competition.id))
-      .orderBy(asc(rounds.number)),
-    db
-      .select()
-      .from(competitionTimeslots)
-      .where(eq(competitionTimeslots.competitionId, competition.id))
-      .orderBy(asc(competitionTimeslots.sortOrder), asc(competitionTimeslots.startsAt)),
-    db
-      .select()
-      .from(adjudicatorAvailability)
-      .where(eq(adjudicatorAvailability.adjudicatorId, profile.id)),
-  ]);
-  const availMap = new Map(avail.map((a) => [`${a.roundId}|${a.timeslotId}`, a.available]));
-  // Rounds that are still open for allocation (not yet released) come first.
-  const upcoming = roundRows.filter((r) => r.drawStatus !== "published");
-  const past = roundRows.filter((r) => r.drawStatus === "published");
-
+  const { nights, undatedRounds } = await loadNights(profile.id, { showDrafts: false });
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="Availability"
-        description="Mark the timeslots you can adjudicate in each round. You are available unless you say otherwise."
+        description="Choose a night, then tick the times you can judge."
       />
-      {slots.length === 0 ? (
-        <Alert type="info" showIcon title="No timeslots have been set up yet." />
-      ) : null}
-      {[...upcoming, ...past].map((round) => (
-        <Card
-          key={round.id}
-          styles={{ body: { padding: 0 } }}
-          title={
-            <span className="flex items-baseline gap-2">
-              {round.name}
-              {round.drawStatus === "published" ? (
-                <span className="text-xs font-normal text-muted-foreground">draw released</span>
-              ) : null}
-            </span>
-          }
-        >
-          <ul>
-            {slots.map((s) => (
-              <li key={s.id} className="flex items-center justify-between px-4 py-2.5">
-                <p className="font-medium">{formatTimeslotTime(s.startsAt)}</p>
-                <AvailabilityToggle
-                  roundId={round.id}
-                  adjudicatorId={profile.id}
-                  timeslotId={s.id}
-                  available={availMap.get(`${round.id}|${s.id}`) ?? true}
-                  disabled={round.drawStatus === "published"}
-                />
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ))}
+      <AvailabilityCalendar
+        adjudicatorId={profile.id}
+        nights={nights}
+        undatedRounds={undatedRounds}
+        today={formatLocalDate(new Date())}
+        own
+      />
     </div>
   );
 }

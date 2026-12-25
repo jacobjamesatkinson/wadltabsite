@@ -19,6 +19,7 @@ import { writeAudit } from "@/lib/audit";
 import { appBaseUrl } from "@/lib/app-url";
 import { getAuthContext } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
+import { nextId } from "@/lib/next-id";
 import {
   canAccessInstitution,
   requirePermission,
@@ -41,7 +42,6 @@ const teamSchema = z.object({
   venueId: z.string().nullable().optional(),
   timeslotId: z.string().nullable().optional(),
   name: z.string().min(1, "Enter a name"),
-  identifier: z.string().optional(),
   status: z.string().optional(),
 });
 
@@ -60,10 +60,7 @@ async function resolveTeamFields(data: z.infer<typeof teamSchema>) {
     }
   }
   const name = data.name.trim();
-  const identifier = (
-    data.identifier?.trim() ||
-    buildTeamIdentifier(name, institution)
-  ).toUpperCase();
+  const identifier = buildTeamIdentifier(name, institution);
   return { institutionId, name, identifier };
 }
 
@@ -188,7 +185,7 @@ export const createTeam = action(atomic(async (input: z.infer<typeof teamSchema>
     throw new UserError("Invalid division");
   }
 
-  const id = createId("team");
+  const id = await nextId("teams");
   await db.insert(teams).values({
     id,
     competitionId: data.competitionId,
@@ -227,7 +224,7 @@ export const addSpeaker = action(atomic(async (teamId: string, name: string) => 
   const trimmed = name.trim();
   if (!trimmed) throw new UserError("Speaker name required");
 
-  const id = createId("spk");
+  const id = await nextId("speakers");
   await db.insert(speakers).values({ id, teamId, name: trimmed });
   await writeAudit({
     actorId: ctx.userId,
@@ -443,7 +440,7 @@ export const studentAddSpeaker = action(atomic(async (rawToken: string, name: st
   const trimmed = name.trim();
   if (!trimmed) throw new UserError("Speaker name required");
 
-  const id = createId("spk");
+  const id = await nextId("speakers");
   await db.insert(speakers).values({ id, teamId: token.teamId, name: trimmed });
   await writeAudit({
     action: "speaker.create.student",

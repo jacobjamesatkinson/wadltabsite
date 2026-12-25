@@ -141,10 +141,10 @@ Curtin Building 200,Lab 1`,
   },
   adjudicators: {
     label: "Adjudicators",
-    columns: "name, email, password (optional), qualifications (optional)",
-    example: `name,email,password,qualifications
-Jordan Adjudicator,jordan@example.com,Adj123456,Experienced
-Sam Panel,sam@example.com,,`,
+    columns: "name, email, password (optional), qualifications (optional), rating 0-100 (optional)",
+    example: `name,email,password,qualifications,rating
+Jordan Adjudicator,jordan@example.com,Adj123456,Experienced,82
+Sam Panel,sam@example.com,,,`,
   },
 } as const;
 

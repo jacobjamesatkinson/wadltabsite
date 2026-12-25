@@ -31,7 +31,6 @@ export type TeamFormProps = {
     venueId: string | null;
     timeslotId: string | null;
     name: string;
-    identifier: string;
     status: string;
   };
 };
@@ -59,7 +58,6 @@ export function TeamForm({
   const [venueId, setVenueId] = useState(team?.venueId ?? "");
   const [timeslotId, setTimeslotId] = useState(team?.timeslotId ?? "");
   const [name, setName] = useState(team?.name ?? "");
-  const [identifier, setIdentifier] = useState(team?.identifier ?? "");
   const [status, setStatus] = useState(team?.status ?? "active");
   const [loading, setLoading] = useState(false);
   const editing = Boolean(team);
@@ -81,7 +79,6 @@ export function TeamForm({
     setVenueId(team?.venueId ?? "");
     setTimeslotId(team?.timeslotId ?? "");
     setName(team?.name ?? "");
-    setIdentifier(team?.identifier ?? "");
     setStatus(team?.status ?? "active");
   };
 
@@ -121,7 +118,6 @@ export function TeamForm({
                   venueId: venueId || null,
                   timeslotId: timeslotId || null,
                   name,
-                  identifier: bound ? undefined : identifier,
                   status: editing ? status : undefined,
                 };
                 if (team) {
@@ -235,26 +231,15 @@ export function TeamForm({
                 </p>
               </div>
             ) : (
-              <>
-                <div className="space-y-1">
-                  <label htmlFor="team-name">Name</label>
-                  <Input
-                    id="team-name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="team-identifier">Identifier</label>
-                  <Input
-                    id="team-identifier"
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    required
-                  />
-                </div>
-              </>
+              <div className="space-y-1">
+                <label htmlFor="team-name">Name</label>
+                <Input
+                  id="team-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </div>
             )}
             {editing ? (
               <div className="space-y-1">

@@ -5,6 +5,7 @@ import { competitionTimeslots, institutionMemberships, teams, user, userRoles } 
 import { PageHeader } from "@/components/page-header";
 import { PageCrumb } from "@/components/layout/breadcrumbs";
 import { ensureSiteCompetition } from "@/lib/competition";
+import { loadLogoUrls } from "@/lib/institution-logos";
 import { compareTeamNames, formatTeamDisplayName } from "@/lib/teams/display-name";
 import { TeamForm } from "../../teams/team-form";
 import { InstitutionForm } from "../institution-form";
@@ -25,7 +26,7 @@ export default async function InstitutionDetailPage({
 
   const competition = await ensureSiteCompetition();
 
-  const [teamRows, memberships, roles, users, divisions, venues, timeslots] = await Promise.all([
+  const [teamRows, memberships, roles, users, divisions, venues, timeslots, logos] = await Promise.all([
     db.select().from(teams).where(eq(teams.institutionId, id)),
     db.select().from(institutionMemberships).where(eq(institutionMemberships.institutionId, id)),
     db.select().from(userRoles).where(eq(userRoles.institutionId, id)),
@@ -45,6 +46,7 @@ export default async function InstitutionDetailPage({
       .select()
       .from(competitionTimeslots)
       .where(eq(competitionTimeslots.competitionId, competition.id)),
+    loadLogoUrls(),
   ]);
 
   const userMap = new Map(users.map((u) => [u.id, u]));
@@ -85,7 +87,9 @@ export default async function InstitutionDetailPage({
         title={institution.name}
         description={`${institution.shortName}, ${institution.status}`}
         actions={
-          <InstitutionForm institution={institution} />
+          <InstitutionForm
+            institution={{ ...institution, logoUrl: logos.get(institution.id) ?? null }}
+          />
         }
       />
 
@@ -131,7 +135,6 @@ export default async function InstitutionDetailPage({
                 division: div?.name ?? "—",
                 divisionSort: div?.sortOrder ?? 999,
                 divisionChipColor: div?.chipColor ?? null,
-                identifier: t.identifier,
                 record: `${t.wins}–${t.losses}`,
                 status: t.status,
               };

@@ -63,7 +63,7 @@ export const searchSite = action(async (text: string): Promise<SearchGroup[]> =>
       title: "Adjudicators",
       hits: pick(
         adjudicators.map((a) => ({
-          href: `/admin/adjudicators?name=${encodeURIComponent(a.name)}#${a.id}`,
+          href: `/admin/adjudicators/${a.id}`,
           label: a.name,
           detail: a.email,
           match: a.name,

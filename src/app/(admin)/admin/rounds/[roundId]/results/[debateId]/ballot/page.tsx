@@ -7,6 +7,7 @@ import { BallotHistory } from "@/components/ballots/ballot-history";
 import { PageCrumb } from "@/components/layout/breadcrumbs";
 import { PageHeader } from "@/components/page-header";
 import { requireAuth } from "@/lib/auth/session";
+import { panelNames } from "@/lib/adjudicators/roles";
 import { loadBallotDebate } from "@/lib/ballots/load";
 import { canReviewBallots } from "@/lib/permissions";
 import { RoundStepNav } from "../../../round-step-nav";
@@ -29,14 +30,14 @@ export default async function AdminBallotPage({
       <RoundStepNav roundId={roundId} roundName={debate.roundName} current="results" />
       <PageHeader
         title={`${debate.affirmative?.name ?? "—"} v ${debate.negative?.name ?? "—"}`}
-        description={`${debate.venue}, ${debate.timeslot}, room ${debate.room}${debate.adjudicators.length ? `, ${debate.adjudicators.map((a) => a.name).join(", ")}` : ""}`}
+        description={`${debate.venue}, ${debate.timeslot}, room ${debate.room}${debate.adjudicators.length ? `, ${panelNames(debate.adjudicators)}` : ""}`}
         actions={<LinkButton href={returnTo}>Back to results</LinkButton>}
       />
 
       {!debate.affirmative || !debate.negative ? (
         <p className="text-sm text-destructive">
           This debate is missing a team.{" "}
-          <Link href={`/admin/rounds/${roundId}/matchups`} className="underline underline-offset-2">
+          <Link href={`/admin/rounds/${roundId}/draw`} className="underline underline-offset-2">
             Fix the matchup
           </Link>{" "}
           before entering a ballot.

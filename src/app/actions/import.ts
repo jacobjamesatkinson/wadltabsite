@@ -24,6 +24,7 @@ import { getAuthContext } from "@/lib/auth/session";
 import { ensureSiteCompetition } from "@/lib/competition";
 import { cell, parseCsv, type ImportKind } from "@/lib/csv/parse";
 import { createId } from "@/lib/id";
+import { nextId } from "@/lib/next-id";
 import { hasPermission, requireAllVenues, requirePermission } from "@/lib/permissions";
 import { buildTeamIdentifier } from "@/lib/teams/display-name";
 import { parseTimeslotTime } from "@/lib/timeslots/format";
@@ -166,7 +167,7 @@ async function importInstitutions(
         });
         continue;
       }
-      const id = createId("inst");
+      const id = await nextId("institutions");
       await db.insert(institutions).values({ id, name, shortName });
       byShort.set(key, {
         id,
@@ -249,7 +250,7 @@ async function importTeams(
       const instShort = cell(row, "institution", "institutionShortName").toUpperCase();
       const name = cell(row, "name", "team", "teamNumber");
       const divisionName = cell(row, "division");
-      const identifierIn = cell(row, "identifier", "id");
+      const identifierIn = cell(row, "identifier");
       const venueName = cell(row, "venue");
       const timeslotRaw = cell(row, "timeslot", "time", "startsAt");
 
@@ -339,7 +340,7 @@ async function importTeams(
         continue;
       }
 
-      const id = createId("team");
+      const id = await nextId("teams");
       await db
         .insert(teams)
         .values({
@@ -478,7 +479,7 @@ async function importVenues(
         continue;
       }
 
-      const id = createId("ven");
+      const id = await nextId("venues");
       await db.insert(venues).values({
         id,
         name: name.trim(),
@@ -558,7 +559,7 @@ async function importRooms(
         continue;
       }
 
-      const id = createId("room");
+      const id = await nextId("rooms");
       await db.insert(rooms).values({
         id,
         venueId: venue.id,
@@ -600,6 +601,12 @@ async function importAdjudicators(
       const email = cell(row, "email").toLowerCase();
       const password = cell(row, "password");
       const qualifications = cell(row, "qualifications", "quals") || undefined;
+      const ratingText = cell(row, "rating");
+      // Empty means "not given", which leaves any existing rating alone.
+      const rating = ratingText ? Number(ratingText) : undefined;
+      if (rating !== undefined && !(Number.isInteger(rating) && rating >= 0 && rating <= 100)) {
+        throw new UserError(`rating must be a whole number from 0 to 100, not "${ratingText}"`);
+      }
 
       if (!name || !email) throw new UserError("name and email are required");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -655,6 +662,7 @@ async function importAdjudicators(
           .update(adjudicatorProfiles)
           .set({
             qualifications: qualifications ?? existingProfile.qualifications,
+            rating: rating ?? existingProfile.rating,
             active: true,
           })
           .where(eq(adjudicatorProfiles.id, existingProfile.id));
@@ -677,11 +685,12 @@ async function importAdjudicators(
         continue;
       }
 
-      const id = createId("adj");
+      const id = await nextId("adjudicator_profiles");
       await db.insert(adjudicatorProfiles).values({
         id,
         userId: u.id,
         qualifications,
+        rating,
         active: true,
       });
       await writeAudit({

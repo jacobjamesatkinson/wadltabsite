@@ -55,6 +55,20 @@ export type DrawViewDebate = {
   status: string;
 };
 
+/** A bye, placed at its team's own venue, timeslot and division. */
+export type DrawViewBye = Pick<
+  DrawViewDebate,
+  | "id"
+  | "venueId"
+  | "venueName"
+  | "timeslotId"
+  | "timeslotLabel"
+  | "divisionId"
+  | "divisionName"
+  | "divisionSort"
+  | "divisionChipColor"
+> & { team: DrawViewTeam };
+
 export type DrawViewGroup = {
   key: string;
   venueId: string;
@@ -62,6 +76,8 @@ export type DrawViewGroup = {
   timeslotId: string;
   timeslotLabel: string;
   debates: DrawViewDebate[];
+  /** Shown as extra debates after the real ones. */
+  byes: DrawViewBye[];
 };
 
 export type DrawView = {
@@ -69,7 +85,7 @@ export type DrawView = {
   version: { id: string; drawType: string; seed: string | null; report: DrawReport | null } | null;
   groups: DrawViewGroup[];
   debates: DrawViewDebate[];
-  byes: Array<{ id: string; team: DrawViewTeam; reason: string; automatic: boolean }>;
+  byes: DrawViewBye[];
   /** Active, available teams not in any debate or bye. */
   unallocated: DrawViewTeam[];
   teams: DrawViewTeam[];
@@ -173,22 +189,27 @@ export async function loadDrawView(roundId: string): Promise<DrawView> {
     return s ? formatTimeslotTime(s.startsAt) : "No timeslot";
   };
 
+  const placeFields = (p: {
+    venueId: string | null;
+    timeslotId: string | null;
+    divisionId: string | null;
+  }) => {
+    const division = p.divisionId ? divisionMap.get(p.divisionId) : null;
+    return {
+      venueId: p.venueId,
+      venueName: p.venueId ? venueMap.get(p.venueId)?.name ?? "Unknown venue" : "No venue",
+      timeslotId: p.timeslotId,
+      timeslotLabel: slotLabel(p.timeslotId),
+      divisionId: p.divisionId,
+      divisionName: division?.name ?? "—",
+      divisionSort: division?.sortOrder ?? 999,
+      divisionChipColor: division?.chipColor ?? null,
+    };
+  };
+
   const viewDebates: DrawViewDebate[] = debateRows.map((d) => ({
     id: d.id,
-    venueId: d.venueId,
-    venueName: d.venueId ? venueMap.get(d.venueId)?.name ?? "Unknown venue" : "No venue",
-    timeslotId: d.timeslotId,
-    timeslotLabel: slotLabel(d.timeslotId),
-    divisionId: d.divisionId,
-    divisionName: d.divisionId
-      ? divisionMap.get(d.divisionId)?.name ?? "—"
-      : "—",
-    divisionSort: d.divisionId
-      ? (divisionMap.get(d.divisionId)?.sortOrder ?? 999)
-      : 999,
-    divisionChipColor: d.divisionId
-      ? (divisionMap.get(d.divisionId)?.chipColor ?? null)
-      : null,
+    ...placeFields(d),
     roomId: d.roomId,
     roomLabel: d.roomId ? roomMap.get(d.roomId)?.identifier ?? "?" : "",
     bracket: d.bracket,
@@ -228,8 +249,13 @@ export async function loadDrawView(roundId: string): Promise<DrawView> {
     status: d.status,
   }));
 
+  const viewByes: DrawViewBye[] = byeRows.flatMap((b) => {
+    const team = teamMap.get(b.teamId);
+    return team ? [{ id: b.id, team, ...placeFields(team) }] : [];
+  });
+
   const groupMap = new Map<string, DrawViewGroup>();
-  for (const d of viewDebates) {
+  const groupFor = (d: DrawViewDebate | DrawViewBye) => {
     const key = `${d.venueId ?? "none"}|${d.timeslotId ?? "none"}`;
     const g = groupMap.get(key) ?? {
       key,
@@ -238,10 +264,13 @@ export async function loadDrawView(roundId: string): Promise<DrawView> {
       timeslotId: d.timeslotId ?? "",
       timeslotLabel: d.timeslotLabel,
       debates: [],
+      byes: [],
     };
-    g.debates.push(d);
     groupMap.set(key, g);
-  }
+    return g;
+  };
+  for (const d of viewDebates) groupFor(d).debates.push(d);
+  for (const b of viewByes) groupFor(b).byes.push(b);
   const groups = [...groupMap.values()].sort(
     (a, b) =>
       a.venueName.localeCompare(b.venueName) ||
@@ -254,6 +283,9 @@ export async function loadDrawView(roundId: string): Promise<DrawView> {
         a.roomRank - b.roomRank ||
         a.roomLabel.localeCompare(b.roomLabel, undefined, { numeric: true })
     );
+    g.byes.sort(
+      (a, b) => a.divisionSort - b.divisionSort || a.team.name.localeCompare(b.team.name)
+    );
   }
 
   const placed = new Set<string>();
@@ -261,14 +293,7 @@ export async function loadDrawView(roundId: string): Promise<DrawView> {
     if (d.affirmativeTeamId) placed.add(d.affirmativeTeamId);
     if (d.negativeTeamId) placed.add(d.negativeTeamId);
   }
-  const byeView = byeRows
-    .map((b) => {
-      const team = teamMap.get(b.teamId);
-      if (!team) return null;
-      placed.add(b.teamId);
-      return { id: b.id, team, reason: b.reason, automatic: b.automatic };
-    })
-    .filter(Boolean) as DrawView["byes"];
+  for (const b of viewByes) placed.add(b.team.id);
 
   const unavailable = new Set(teamAvail.filter((a) => !a.available).map((a) => a.teamId));
   const unallocated = viewTeams
@@ -285,7 +310,7 @@ export async function loadDrawView(roundId: string): Promise<DrawView> {
       : null,
     groups,
     debates: viewDebates,
-    byes: byeView,
+    byes: viewByes,
     unallocated,
     teams: viewTeams,
     venues: venueRows

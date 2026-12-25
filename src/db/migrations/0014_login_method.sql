@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "login_method" text DEFAULT 'manual' NOT NULL;

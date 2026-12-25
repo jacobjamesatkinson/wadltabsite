@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { BallotForm } from "@/components/ballots/ballot-form";
 import { PageHeader } from "@/components/page-header";
+import { isJudge } from "@/lib/adjudicators/roles";
 import { requireAuth } from "@/lib/auth/session";
 import { loadBallotDebate } from "@/lib/ballots/load";
 import { canReviewBallots } from "@/lib/permissions";
@@ -22,7 +23,7 @@ export default async function AdjudicatorBallotPage({
   if (!debate) notFound();
 
   const canReview = canReviewBallots(ctx, debate.venueId);
-  const allocated = profile ? debate.adjudicators.some((a) => a.id === profile.id) : false;
+  const allocated = profile ? debate.adjudicators.some((a) => a.id === profile.id && isJudge(a.role)) : false;
   if (!allocated && !canReview) notFound();
 
   const returnTo = "/adjudicator/ballots";

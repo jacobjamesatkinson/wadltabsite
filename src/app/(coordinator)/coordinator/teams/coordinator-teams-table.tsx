@@ -8,7 +8,6 @@ import { StatusTag } from "@/components/status-tag";
 export type CoordinatorTeamRow = {
   id: string;
   name: string;
-  identifier: string;
   institution: string;
   division: string;
   divisionSort: number;

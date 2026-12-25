@@ -1,8 +1,11 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   integer,
   jsonb,
   pgEnum,
+  pgSequence,
   pgTable,
   text,
   timestamp,
@@ -190,12 +193,51 @@ export type DebateFlag =
   | "manual"
   | "bubble";
 
+/** Counters behind numbered IDs; see lib/next-id. IDs are stored as text, e.g. "12". */
+const numbered = (table: NumberedTable) => pgSequence(`${table}_id_seq`);
+export const institutionIds = numbered("institutions");
+export const divisionIds = numbered("divisions");
+export const venueIds = numbered("venues");
+export const roomIds = numbered("rooms");
+export const roundIds = numbered("rounds");
+export const timeslotIds = numbered("competition_timeslots");
+export const teamIds = numbered("teams");
+export const speakerIds = numbered("speakers");
+export const debateIds = numbered("debates");
+export const ballotIds = numbered("ballots");
+export const adjudicatorIds = numbered("adjudicator_profiles");
+export const postponementIds = numbered("postponement_requests");
+
+export type NumberedTable =
+  | "institutions"
+  | "divisions"
+  | "venues"
+  | "rooms"
+  | "rounds"
+  | "competition_timeslots"
+  | "teams"
+  | "speakers"
+  | "debates"
+  | "ballots"
+  | "adjudicator_profiles"
+  | "postponement_requests";
+
 export const institutions = pgTable("institutions", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   shortName: text("short_name").notNull(),
   status: text("status").notNull().default("active"), // active | archived
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Separate from institutions so listing schools never loads the images. */
+export const institutionLogos = pgTable("institution_logos", {
+  institutionId: text("institution_id")
+    .primaryKey()
+    .references(() => institutions.id, { onDelete: "cascade" }),
+  /** Base64 PNG, at most 256px on its longer side. */
+  image: text("image").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -347,6 +389,7 @@ export const teams = pgTable(
     timeslotId: text("timeslot_id").references(() => competitionTimeslots.id),
     /** When bound to an institution: team number only (e.g. "1"). Otherwise freeform name. */
     name: text("name").notNull(),
+    /** Matches CSV rows to existing teams (e.g. "PERTH-1"). Not shown: people see the ID. */
     identifier: text("identifier").notNull(),
     status: text("status").notNull().default("active"),
     wins: integer("wins").notNull().default(0),
@@ -459,8 +502,20 @@ export const adjudicatorProfiles = pgTable("adjudicator_profiles", {
     .unique(),
   qualifications: text("qualifications"),
   notes: text("notes"),
+  /** 0-100, set by admins. Null until someone rates them. */
+  rating: integer("rating"),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("adjudicator_rating_range", sql`${t.rating} between 0 and 100`)]);
+
+/** Separate from profiles so listing adjudicators never loads the images. */
+export const adjudicatorPhotos = pgTable("adjudicator_photos", {
+  adjudicatorId: text("adjudicator_id")
+    .primaryKey()
+    .references(() => adjudicatorProfiles.id, { onDelete: "cascade" }),
+  /** Base64 PNG, at most 256px on its longer side. */
+  image: text("image").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const adjudicatorConflicts = pgTable("adjudicator_conflicts", {
@@ -473,7 +528,7 @@ export const adjudicatorConflicts = pgTable("adjudicator_conflicts", {
   reason: text("reason"),
 });
 
-/** Adjudicator availability per round + competition timeslot. Absent row = available. */
+/** Adjudicator availability per round, venue and timeslot. Absent row = available. */
 export const adjudicatorAvailability = pgTable(
   "adjudicator_availability",
   {
@@ -484,6 +539,9 @@ export const adjudicatorAvailability = pgTable(
     roundId: text("round_id")
       .notNull()
       .references(() => rounds.id, { onDelete: "cascade" }),
+    venueId: text("venue_id")
+      .notNull()
+      .references(() => venues.id, { onDelete: "cascade" }),
     timeslotId: text("timeslot_id")
       .notNull()
       .references(() => competitionTimeslots.id, { onDelete: "cascade" }),
@@ -493,6 +551,7 @@ export const adjudicatorAvailability = pgTable(
     uniqueIndex("adj_availability_unique").on(
       t.adjudicatorId,
       t.roundId,
+      t.venueId,
       t.timeslotId
     ),
   ]
@@ -540,7 +599,10 @@ export const adjudicatorAssignments = pgTable(
     adjudicatorId: text("adjudicator_id")
       .notNull()
       .references(() => adjudicatorProfiles.id, { onDelete: "cascade" }),
-    role: text("role").notNull().default("chair"), // chair | panellist | trainee
+    /** One of ADJ_ROLES in lib/adjudicators/roles.ts. */
+    role: text("role").notNull().default("chair"),
+    /** An admin placed them despite a clash, conflict or being unavailable. */
+    overridden: boolean("overridden").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("adj_assignment_unique").on(t.debateId, t.adjudicatorId)]

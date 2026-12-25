@@ -34,7 +34,7 @@ export function compareTeams(
   if (b.drawStrengthWins !== a.drawStrengthWins) {
     return b.drawStrengthWins - a.drawStrengthWins;
   }
-  return a.id.localeCompare(b.id);
+  return a.id.localeCompare(b.id, undefined, { numeric: true });
 }
 
 export function rankTeams(

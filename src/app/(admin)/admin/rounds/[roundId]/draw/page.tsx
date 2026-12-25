@@ -1,8 +1,7 @@
 import { StaticTable } from "@/components/static-table";
 import { StatStrip } from "@/components/stat-strip";
 import { StatusTag } from "@/components/status-tag";
-import { Card } from "@/components/antd";
-import { LinkButton } from "@/components/link-button";
+import { Alert } from "@/components/antd";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
@@ -11,12 +10,13 @@ import { DivisionChip } from "@/components/division-chip";
 import { generateDraw } from "@/lib/draw";
 import { loadDrawInput } from "@/lib/draw/load";
 import { loadDrawView, type DrawView } from "@/lib/draw/view";
+import { loadLogoUrls } from "@/lib/institution-logos";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
 import { RoundStepNav } from "../round-step-nav";
 import { CreateDrawForm } from "./create-draw-form";
 import { DrawActions } from "./draw-actions";
-import { DrawFlags } from "./draw-flags";
 import { DrawReportView, DrawStatsStrip } from "./draw-report";
+import { MatchupsEditor } from "./matchups-editor";
 
 export default async function RoundDrawPage({ params }: { params: Promise<{ roundId: string }> }) {
   const { roundId } = await params;
@@ -29,8 +29,8 @@ export default async function RoundDrawPage({ params }: { params: Promise<{ roun
     return <CreateDrawView roundId={roundId} roundName={round.name} />;
   }
 
-  const view = await loadDrawView(roundId);
-  return <ExistingDrawView view={view} />;
+  const [view, logos] = await Promise.all([loadDrawView(roundId), loadLogoUrls()]);
+  return <ExistingDrawView view={view} logos={Object.fromEntries(logos)} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -193,16 +193,7 @@ async function CreateDrawView({ roundId, roundName }: { roundId: string; roundNa
 
 // ---------------------------------------------------------------------------
 
-function SideCell({ team }: { team: DrawView["debates"][number]["affirmative"] }) {
-  if (!team) return <span className="text-destructive">Missing</span>;
-  return (
-    <>
-      {team.name} <span className="text-xs text-muted-foreground">({team.wins})</span>
-    </>
-  );
-}
-
-function ExistingDrawView({ view }: { view: DrawView }) {
+function ExistingDrawView({ view, logos }: { view: DrawView; logos: Record<string, string> }) {
   const { round } = view;
   const status = round.drawStatus as "draft" | "published";
   const incomplete = view.debates.filter((d) => !d.affirmative || !d.negative).length;
@@ -214,15 +205,18 @@ function ExistingDrawView({ view }: { view: DrawView }) {
       <RoundStepNav roundId={round.id} roundName={round.name} current="draw" />
       <PageHeader
         title="Draw"
-        description={
-          status === "published"
-            ? "This draw is released and visible to teams, coordinators and adjudicators."
-            : "Draft draw. Edit matchups, allocate adjudicators, then release it."
-        }
+        description="Drag teams between debates, byes and the unallocated list. Teams can only be placed at their own venue, timeslot and division."
         actions={
           <DrawActions roundId={round.id} drawStatus={status} incompleteRooms={incomplete} />
         }
       />
+      {status === "published" ? (
+        <Alert
+          type="warning"
+          showIcon
+          title="This draw is released. Teams see changes made here immediately."
+        />
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <StatusTag status={status} label={status === "published" ? "Released" : undefined} />
@@ -233,20 +227,14 @@ function ExistingDrawView({ view }: { view: DrawView }) {
           </span>
         ) : null}
         {incomplete > 0 ? (
-          <Link
-            href={`/admin/rounds/${round.id}/matchups`}
-            className="text-destructive underline underline-offset-2"
-          >
-            {incomplete} room{incomplete === 1 ? "" : "s"} missing a team
-          </Link>
+          <span className="text-destructive">
+            {incomplete} debate{incomplete === 1 ? "" : "s"} missing a team
+          </span>
         ) : null}
         {noRoom > 0 ? (
-          <Link
-            href={`/admin/rounds/${round.id}/matchups`}
-            className="text-warning underline underline-offset-2"
-          >
+          <span className="text-warning">
             {noRoom} debate{noRoom === 1 ? "" : "s"} without a room
-          </Link>
+          </span>
         ) : null}
         {unfilledAdj > 0 ? (
           <Link
@@ -257,92 +245,25 @@ function ExistingDrawView({ view }: { view: DrawView }) {
           </Link>
         ) : null}
         {view.unallocated.length > 0 ? (
-          <Link
-            href={`/admin/rounds/${round.id}/matchups`}
-            className="text-warning underline underline-offset-2"
-          >
+          <span className="text-warning">
             {view.unallocated.length} unallocated team{view.unallocated.length === 1 ? "" : "s"}
-          </Link>
+          </span>
         ) : null}
       </div>
 
-      {view.version?.report ? <DrawStatsStrip report={view.version.report} /> : null}
+      {view.version?.report ? (
+        <>
+          <DrawStatsStrip report={view.version.report} />
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold">Generation report</summary>
+            <div className="pt-3">
+              <DrawReportView report={view.version.report} compact />
+            </div>
+          </details>
+        </>
+      ) : null}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-6">
-          {view.groups.map((group) => (
-            <section key={group.key} className="space-y-2">
-              <h2 className="flex items-baseline gap-2 text-base font-semibold">
-                {group.venueName}
-                <span className="font-normal text-muted-foreground">{group.timeslotLabel}</span>
-                <span className="ml-auto text-xs font-normal text-muted-foreground">
-                  {group.debates.length} debate{group.debates.length === 1 ? "" : "s"}
-                </span>
-              </h2>
-              <StaticTable
-                ariaLabel={`${group.venueName} ${group.timeslotLabel} debates`}
-                columns={[
-                  { title: "Room" },
-                  { title: "Bracket", align: "end" },
-                  { title: "Affirmative" },
-                  { title: "Negative" },
-                  { title: "Division" },
-                  { title: "Adjudicator" },
-                  { title: "Flags" },
-                ]}
-                rows={group.debates.map((d) => ({
-                  key: d.id,
-                  cells: [
-                    d.roomLabel || "—",
-                    d.bracket ?? "—",
-                    <SideCell key="aff" team={d.affirmative} />,
-                    <SideCell key="neg" team={d.negative} />,
-                    <DivisionChip
-                      key="division"
-                      name={d.divisionName}
-                      color={d.divisionChipColor}
-                    />,
-                    d.adjudicators.map((a) => a.name).join(", ") || (
-                      <span key="adj" className="text-muted-foreground">
-                        Unallocated
-                      </span>
-                    ),
-                    <DrawFlags key="flags" flags={d.flags} />,
-                  ],
-                }))}
-              />
-            </section>
-          ))}
-
-          {view.byes.length > 0 ? (
-            <section className="space-y-2">
-              <h2 className="text-base font-semibold">Byes</h2>
-              <Card size="small">
-                <ul>
-                  {view.byes.map((b) => (
-                    <li key={b.id} className="flex items-center justify-between py-2 text-sm">
-                      <span>{b.team.name}</span>
-                      <span className="text-xs text-muted-foreground">{b.reason}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            </section>
-          ) : null}
-        </div>
-
-        <aside className="space-y-3">
-          <h2 className="text-base font-semibold">Generation report</h2>
-          {view.version?.report ? (
-            <DrawReportView report={view.version.report} compact />
-          ) : (
-            <p className="text-sm text-muted-foreground">No report stored for this draw.</p>
-          )}
-          <LinkButton className="w-full" href={`/admin/rounds/${round.id}/display`}>
-            Next: Display
-          </LinkButton>
-        </aside>
-      </div>
+      <MatchupsEditor view={view} logos={logos} />
     </div>
   );
 }

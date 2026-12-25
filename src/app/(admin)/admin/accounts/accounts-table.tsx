@@ -7,6 +7,7 @@ import { EntityDataTable } from "@/components/data-table/entity-data-table";
 import { actionsColumn } from "@/components/row-actions";
 import { StatusTag } from "@/components/status-tag";
 import { unwrap } from "@/lib/action";
+import { LOGIN_METHOD_LABELS, type LoginMethod } from "@/lib/auth/login-method";
 import type { AppRole } from "@/lib/permissions/types";
 import type { VenueOpt } from "./venue-select";
 import { ManageAccountButton } from "./account-forms";
@@ -16,6 +17,7 @@ export type AccountRow = {
   name: string;
   email: string;
   status: string;
+  loginMethod: LoginMethod;
   rolesLabel: string;
   roles: Array<{ id: string; role: AppRole; institutionId: string | null; venueId: string | null }>;
 };
@@ -24,10 +26,12 @@ export function AccountsTable({
   rows,
   institutions,
   venues,
+  googleEnabled,
 }: {
   rows: AccountRow[];
   institutions: Array<{ id: string; name: string; shortName: string }>;
   venues: VenueOpt[];
+  googleEnabled: boolean;
 }) {
   const trailingColumn = actionsColumn<AccountRow>((u) => (
     <>
@@ -37,7 +41,9 @@ export function AccountsTable({
           name: u.name,
           email: u.email,
           status: u.status,
+          loginMethod: u.loginMethod,
         }}
+        googleEnabled={googleEnabled}
         roles={u.roles}
         institutions={institutions}
         venues={venues}
@@ -70,6 +76,13 @@ export function AccountsTable({
           cell: (row) => (
             <StatusTag status={row.status} />
           ),
+        },
+        {
+          id: "loginMethod",
+          accessorKey: "loginMethod",
+          label: "Login",
+          variant: "select",
+          cell: (row) => LOGIN_METHOD_LABELS[row.loginMethod],
         },
         {
           id: "rolesLabel",

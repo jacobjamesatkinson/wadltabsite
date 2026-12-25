@@ -5,7 +5,7 @@ import * as React from "react";
 import { Card, Segmented, Tabs } from "antd";
 import { RoundNav } from "@/components/round-nav";
 import { PublicDrawDivisionTable } from "./public-draw-division-table";
-import { PublicDrawVenueView } from "./public-draw-venue-view";
+import { PublicDrawVenueView, useVenueDraw } from "./public-draw-venue-view";
 import type { PublicDrawRow, RoundMenuItem } from "./types";
 
 function filterByInstitutions(rows: PublicDrawRow[], lockedInstitutions?: string[]) {
@@ -50,6 +50,7 @@ export function PublicDrawListings({
 
   const [view, setView] = React.useState<"division" | "venue">("venue");
   const [divisionId, setDivisionId] = React.useState<string | null>(null);
+  const [venueName, setVenueName] = React.useState<string | null>(null);
   const [localRound, setLocalRound] = React.useState<string | undefined>(currentRound);
 
   const requestedRound = roundBasePath == null ? (localRound ?? currentRound) : currentRound;
@@ -64,6 +65,10 @@ export function PublicDrawListings({
     () => (activeRound ? scopedRows.filter((r) => r.roundId === activeRound) : scopedRows),
     [scopedRows, activeRound]
   );
+
+  const venueDraw = useVenueDraw(roundRows);
+  const activeVenue =
+    venueDraw.venues.find((v) => v.name === venueName) ?? venueDraw.venues[0];
 
   const divisionGroups = React.useMemo(() => {
     const map = new Map<
@@ -117,7 +122,7 @@ export function PublicDrawListings({
 
       <div className="min-w-0 space-y-4">
         <Card>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-3">
             <div>
               <h1 className="text-xl font-bold">
                 {activeRoundMeta?.name ?? "Draw"}
@@ -125,7 +130,9 @@ export function PublicDrawListings({
               <p className="text-sm text-muted-foreground">
                 {lockedInstitutions?.length ? `${lockedInstitutions.join(", ")}: ` : ""}
                 {view === "venue"
-                  ? `All divisions, ${roundRows.length} debate${roundRows.length === 1 ? "" : "s"}`
+                  ? activeVenue
+                    ? `${activeVenue.name}, ${activeVenue.rows.length} debate${activeVenue.rows.length === 1 ? "" : "s"}`
+                    : "No matching debates"
                   : activeDivision
                     ? `${activeDivision.name}, ${activeDivision.rows.length} debate${activeDivision.rows.length === 1 ? "" : "s"}`
                     : "Select a division to view its draw"}
@@ -133,6 +140,7 @@ export function PublicDrawListings({
             </div>
 
             <Segmented
+              size="large"
               aria-label="Layout"
               value={view}
               onChange={setView}
@@ -142,9 +150,19 @@ export function PublicDrawListings({
               ]}
             />
           </div>
+          {view === "venue" && activeVenue ? (
+            <Tabs
+              className="mt-5!"
+              aria-label="Venue"
+              activeKey={activeVenue.name}
+              onChange={setVenueName}
+              items={venueDraw.venues.map(({ name }) => ({ key: name, label: name }))}
+              styles={{ header: { marginBottom: 0 } }}
+            />
+          ) : null}
           {view === "division" && divisionGroups.length > 0 ? (
             <Tabs
-              className="mt-3!"
+              className="mt-5!"
               aria-label="Division"
               activeKey={activeDivisionId ?? undefined}
               onChange={setDivisionId}
@@ -157,7 +175,11 @@ export function PublicDrawListings({
         {roundRows.length === 0 ? (
           <EmptyNote>No published debates for this round</EmptyNote>
         ) : view === "venue" ? (
-          <PublicDrawVenueView rows={roundRows} lockedInstitutions={lockedInstitutions} />
+          <PublicDrawVenueView
+            draw={venueDraw}
+            venue={activeVenue}
+            hideInstitutionFilter={Boolean(lockedInstitutions?.length)}
+          />
         ) : !activeDivision ? (
           <EmptyNote>No divisions in this round</EmptyNote>
         ) : (

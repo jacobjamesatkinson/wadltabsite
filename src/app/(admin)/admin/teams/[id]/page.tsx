@@ -23,9 +23,11 @@ import {
   userRoles,
 } from "@/db/schema";
 import { ensureSiteCompetition } from "@/lib/competition";
+import { loadLogoUrls } from "@/lib/institution-logos";
 import { venueDebateDate } from "@/lib/roster/dates";
 import { PageCrumb } from "@/components/layout/breadcrumbs";
 import { compareTeamNames, formatTeamDisplayName } from "@/lib/teams/display-name";
+import { roleSuffix, sortPanel } from "@/lib/adjudicators/roles";
 import { rankWithin, summariseScores } from "@/lib/teams/record";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
 import { TeamForm } from "../team-form";
@@ -36,8 +38,6 @@ import { TeamPrivateLink } from "./team-private-link";
 import { TeamSummary } from "./team-summary";
 import { TeamTabs } from "./team-tabs";
 import { SpeakersManager } from "./speakers-manager";
-
-const ROLE_SUFFIX: Record<string, string> = { chair: " (c)", trainee: " (t)" };
 
 /** "Tue, 7 Mar, 6:15 pm" */
 function formatDebateDate(date: Date | null, time: string | null): string {
@@ -75,6 +75,7 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
     userRows,
     conflictRows,
     divisionTeams,
+    logos,
   ] = await Promise.all([
     team.institutionId
       ? db.query.institutions.findFirst({
@@ -149,6 +150,7 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
           .from(teams)
           .where(and(eq(teams.divisionId, team.divisionId), eq(teams.status, "active")))
       : Promise.resolve([]),
+    loadLogoUrls(),
   ]);
 
   const debateRows = allDebates.filter(
@@ -159,7 +161,7 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
     ? await Promise.all([
         db
           .select({
-            id: adjudicatorAssignments.id,
+            id: adjudicatorAssignments.adjudicatorId,
             debateId: adjudicatorAssignments.debateId,
             role: adjudicatorAssignments.role,
             name: user.name,
@@ -206,7 +208,6 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
     else if (d.status === "postponed") result = "Postponed";
 
     const panel = assignmentRows.filter((a) => a.debateId === d.id);
-    const rank = (role: string) => ["chair", "panellist", "trainee"].indexOf(role);
     const slot = d.timeslotId ? (slotMap.get(d.timeslotId) ?? null) : null;
     return {
       id: d.id,
@@ -225,14 +226,11 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
             label: live.length > 0 ? "View ballot" : "Add ballot",
           }
         : null,
-      adjudicators: panel
-        .sort((a, b) => rank(a.role) - rank(b.role) || a.name.localeCompare(b.name))
-        .map((a) => ({
-          id: a.id,
-          name: a.name,
-          // A chair sitting alone needs no label.
-          suffix: a.role === "chair" && panel.length === 1 ? "" : (ROLE_SUFFIX[a.role] ?? ""),
-        })),
+      adjudicators: sortPanel(panel).map((a) => ({
+        id: a.id,
+        name: a.name,
+        suffix: roleSuffix(a.role, panel),
+      })),
     };
   });
 
@@ -273,10 +271,15 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
       <TeamSummary
         data={{
           displayName,
-          identifier: team.identifier,
+          id: team.id,
           status: team.status,
           institution: institution
-            ? { id: institution.id, name: institution.name, shortName: institution.shortName }
+            ? {
+                id: institution.id,
+                name: institution.name,
+                shortName: institution.shortName,
+                logoUrl: logos.get(institution.id) ?? null,
+              }
             : null,
           venue: venue?.name ?? null,
           division: division?.name ?? "—",

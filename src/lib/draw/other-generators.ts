@@ -28,7 +28,7 @@ export function randomPair(teams: DrawTeam[], rng: Rng): Pairing[] {
  * rest by r-1 so every team meets every other once per n-1 rounds.
  */
 export function roundRobinPair(teams: DrawTeam[], roundNumber: number): Pairing[] {
-  const ordered = [...teams].sort((a, b) => a.id.localeCompare(b.id));
+  const ordered = [...teams].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
   const n = ordered.length;
   if (n < 2) return [];
   const fixed = ordered[0]!;

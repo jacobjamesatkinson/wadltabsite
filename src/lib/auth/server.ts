@@ -4,7 +4,8 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { appBaseUrl } from "@/lib/app-url";
 
-const googleEnabled =
+/** Whether this server has Google sign-in credentials. */
+export const googleEnabled =
   Boolean(process.env.GOOGLE_CLIENT_ID) && Boolean(process.env.GOOGLE_CLIENT_SECRET);
 
 export const auth = betterAuth({

@@ -15,16 +15,23 @@ import {
 } from "@/db/schema";
 import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
+import { LOGIN_METHODS, type LoginMethod } from "@/lib/auth/login-method";
+import { googleEnabled } from "@/lib/auth/server";
 import { getAuthContext } from "@/lib/auth/session";
 import { insertAccount } from "@/lib/accounts";
 import { createId } from "@/lib/id";
+import { nextId } from "@/lib/next-id";
 import { requirePermission } from "@/lib/permissions";
 import type { AppRole } from "@/lib/permissions/types";
+
+const GOOGLE_OFF = "Google sign-in is not set up on this server";
 
 const createUserSchema = z.object({
   name: z.string().min(1, "Enter a name"),
   email: z.string().email("Enter a valid email address"),
-  password: z.string().min(8, "Use at least 8 characters for the password"),
+  loginMethod: z.enum(LOGIN_METHODS).optional().default("manual"),
+  /** Manual accounts need one; Google accounts do not. */
+  password: z.string().min(8, "Use at least 8 characters for the password").optional(),
   role: z.enum(["admin", "coordinator", "adjudicator", "head_adjudicator"]),
   institutionIds: z.array(z.string()).optional().default([]),
   venueId: z.string().nullable().optional(),
@@ -57,6 +64,8 @@ export const createAccount = action(atomic(async (input: z.input<typeof createUs
   if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
   const data = createUserSchema.parse(input);
+  if (data.loginMethod === "manual" && !data.password) throw new UserError("Enter a password");
+  if (data.loginMethod === "google" && !googleEnabled) throw new UserError(GOOGLE_OFF);
 
   if (data.role === "coordinator" && data.institutionIds.length === 0) {
     throw new UserError("Assign at least one institution for a coordinator");
@@ -74,7 +83,7 @@ export const createAccount = action(atomic(async (input: z.input<typeof createUs
     action: "account.create",
     entityType: "user",
     entityId: userId,
-    details: { email: data.email, role: data.role, institutionIds: data.institutionIds, venueId: data.venueId },
+    details: { email: data.email, loginMethod: data.loginMethod, role: data.role, institutionIds: data.institutionIds, venueId: data.venueId },
   });
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/adjudicators");
@@ -124,19 +133,28 @@ export const updateUserStatus = action(atomic(async (userId: string, status: "ac
 
 export const updateUserProfile = action(atomic(async (
   userId: string,
-  input: { name: string; email: string }
+  input: { name: string; email: string; loginMethod: LoginMethod }
 ) => {
   const ctx = await getAuthContext();
   if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "accounts:manage");
   const data = z
-    .object({ name: z.string().min(1, "Enter a name"), email: z.string().email("Enter a valid email address") })
+    .object({
+      name: z.string().min(1, "Enter a name"),
+      email: z.string().email("Enter a valid email address"),
+      loginMethod: z.enum(LOGIN_METHODS),
+    })
     .parse(input);
+  if (data.loginMethod === "google" && !googleEnabled) {
+    const existing = await db.query.user.findFirst({ where: (t, { eq: e }) => e(t.id, userId) });
+    if (existing?.loginMethod !== "google") throw new UserError(GOOGLE_OFF);
+  }
   await db
     .update(user)
     .set({
       name: data.name,
       email: data.email.toLowerCase(),
+      loginMethod: data.loginMethod,
       updatedAt: new Date(),
     })
     .where(eq(user.id, userId));
@@ -278,7 +296,7 @@ export const addUserRole = action(atomic(async (
     });
     if (!profile) {
       await db.insert(adjudicatorProfiles).values({
-        id: createId("adj"),
+        id: await nextId("adjudicator_profiles"),
         userId,
         active: true,
       });

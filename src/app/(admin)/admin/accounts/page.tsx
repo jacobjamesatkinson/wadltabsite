@@ -2,6 +2,7 @@ import { db } from "@/db";
 import { deleteInvitation } from "@/app/actions/accounts";
 import { DeleteButton } from "@/components/delete-button";
 import { PageHeader } from "@/components/page-header";
+import { googleEnabled } from "@/lib/auth/server";
 import type { AppRole } from "@/lib/permissions/types";
 import { CreateAccountForm } from "./account-forms";
 import { AccountsTable } from "./accounts-table";
@@ -41,6 +42,7 @@ export default async function AccountsPage() {
       name: u.name,
       email: u.email,
       status: u.status,
+      loginMethod: u.loginMethod,
       rolesLabel:
         userRoles.length === 0
           ? "none"
@@ -67,8 +69,14 @@ export default async function AccountsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Accounts and permissions"
-        description="Create users, assign coordinators to institutions, and set passwords."
-        actions={<CreateAccountForm institutions={institutionOpts} venues={venueOpts} />}
+        description="Create users, assign coordinators to institutions, and choose how each person signs in."
+        actions={
+          <CreateAccountForm
+            institutions={institutionOpts}
+            venues={venueOpts}
+            googleEnabled={googleEnabled}
+          />
+        }
       />
       <InviteForm institutions={institutionOpts} venues={venueOpts} />
       <section className="space-y-2">
@@ -99,7 +107,12 @@ export default async function AccountsPage() {
             ))}
         </ul>
       </section>
-      <AccountsTable rows={rows} institutions={institutionOpts} venues={venueOpts} />
+      <AccountsTable
+        rows={rows}
+        institutions={institutionOpts}
+        venues={venueOpts}
+        googleEnabled={googleEnabled}
+      />
     </div>
   );
 }

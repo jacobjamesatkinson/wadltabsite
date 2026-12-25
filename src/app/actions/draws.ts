@@ -10,6 +10,7 @@ import { getAuthContext } from "@/lib/auth/session";
 import { generateDraw, type DrawReport } from "@/lib/draw";
 import { loadDrawInput } from "@/lib/draw/load";
 import { createId } from "@/lib/id";
+import { nextId, nextIds } from "@/lib/next-id";
 import { requirePermission } from "@/lib/permissions";
 import { recomputeTeamStats } from "@/lib/results/recompute";
 import { formatTeamDisplayName } from "@/lib/teams/display-name";
@@ -18,7 +19,6 @@ function revalidateRound(roundId: string) {
   for (const p of [
     `/admin/rounds/${roundId}`,
     `/admin/rounds/${roundId}/draw`,
-    `/admin/rounds/${roundId}/matchups`,
     `/admin/rounds/${roundId}/adjudicators`,
     `/admin/rounds/${roundId}/display`,
     `/admin/rounds/${roundId}/results`,
@@ -74,7 +74,7 @@ export const createDraw = action(atomic(async (params: {
   const blocking = result.report.issues.filter(
     (i) =>
       i.severity === "fatal" &&
-      // Room shortfalls can be forced; the admin can fix rooms in the matchups page.
+      // Room shortfalls can be forced; the admin can fix rooms on the draw page.
       !(params.force && (i.code === "room_shortfall" || i.code === "no_rooms_for_venue"))
   );
   if (blocking.length > 0) {
@@ -107,9 +107,10 @@ export const createDraw = action(atomic(async (params: {
     createdBy: ctx.userId,
   });
 
-  for (const d of result.debates) {
+  const debateIds = await nextIds("debates", result.debates.length);
+  for (const [i, d] of result.debates.entries()) {
     await db.insert(debates).values({
-      id: createId("deb"),
+      id: debateIds[i]!,
       roundId: round.id,
       timeslotId: d.timeslotId,
       venueId: d.venueId,
@@ -303,7 +304,8 @@ export const swapSides = action(atomic(async (debateId: string) => {
 /**
  * Put a team into a side of a debate. The team must share the debate's venue,
  * timeslot and division. If the team already sits elsewhere in the round, it
- * is removed from there (and from any bye) first.
+ * is removed from there first. A team coming off a bye swaps with whoever it
+ * displaces, so the bye passes to them.
  */
 export const placeTeam = action(atomic(async (params: {
   debateId: string;
@@ -349,8 +351,6 @@ export const placeTeam = action(atomic(async (params: {
       })
       .where(eq(debates.id, other.id));
   }
-  await db.delete(byes).where(and(eq(byes.roundId, debate.roundId), eq(byes.teamId, team.id)));
-
   // If the team is already on the other side of this debate, this is a swap.
   const otherSide = params.side === "affirmative" ? "negative" : "affirmative";
   const otherId =
@@ -379,15 +379,90 @@ export const placeTeam = action(atomic(async (params: {
     .set({ ...next, flags: manualFlags(debate.flags), updatedAt: new Date() })
     .where(eq(debates.id, debate.id));
 
+  const displacedTeamId = movingAcross ? null : displaced;
+  const teamBye = and(eq(byes.roundId, debate.roundId), eq(byes.teamId, team.id));
+  const vacatedByes = displacedTeamId
+    ? await db.update(byes).set(manualBye(displacedTeamId, ctx.userId)).where(teamBye).returning()
+    : await db.delete(byes).where(teamBye).returning();
+  const swappedWithBye = displacedTeamId !== null && vacatedByes.length > 0;
+  if (vacatedByes.length > 0) {
+    await recomputeTeamStats((await requireRound(debate.roundId)).competitionId);
+  }
+
   await writeAudit({
     actorId: ctx.userId,
     action: "debate.place_team",
     entityType: "debate",
     entityId: debate.id,
-    details: { teamId: team.id, side: params.side, displacedTeamId: movingAcross ? null : displaced },
+    details: { teamId: team.id, side: params.side, displacedTeamId, swappedWithBye },
   });
   revalidateRound(debate.roundId);
-  return { displacedTeamId: movingAcross ? null : displaced };
+  return {
+    displacedTeamId: swappedWithBye ? null : displacedTeamId,
+    byeTeamId: swappedWithBye ? displacedTeamId : null,
+  };
+}));
+
+function manualBye(teamId: string, userId: string) {
+  return { teamId, reason: "Bye given manually", automatic: false, authorisedBy: userId };
+}
+
+/**
+ * Give an existing bye to another team at the same venue, timeslot and division.
+ * The team that had it takes the other team's place in its debate, or goes to the
+ * unallocated tray if the other team was not in one.
+ */
+export const placeTeamOnBye = action(atomic(async (params: { byeId: string; teamId: string }) => {
+  const ctx = await requireDrawManager();
+  const bye = await db.query.byes.findFirst({ where: (t, { eq: e }) => e(t.id, params.byeId) });
+  if (!bye) throw new UserError("NOT_FOUND");
+  if (bye.teamId === params.teamId) return;
+
+  const incoming = await teamDisplayName(params.teamId);
+  const outgoing = await teamDisplayName(bye.teamId);
+  if (!incoming || !outgoing) throw new UserError("Team not found");
+  const problems = (["venue", "timeslot", "division"] as const).filter(
+    (p) => incoming.team[`${p}Id`] !== outgoing.team[`${p}Id`]
+  );
+  if (problems.length > 0) {
+    throw new UserError(`${incoming.name} is in a different ${problems.join(", ")} to this bye`);
+  }
+  const alreadyBye = await db.query.byes.findFirst({
+    where: (t, { and: a, eq: e }) => a(e(t.roundId, bye.roundId), e(t.teamId, params.teamId)),
+  });
+  if (alreadyBye) throw new UserError(`${incoming.name} already has a bye`);
+
+  const debate = await db.query.debates.findFirst({
+    where: (t, { and: a, eq: e, or: o }) =>
+      a(
+        e(t.roundId, bye.roundId),
+        o(e(t.affirmativeTeamId, params.teamId), e(t.negativeTeamId, params.teamId))
+      ),
+  });
+  if (debate) {
+    await db
+      .update(debates)
+      .set({
+        ...(debate.affirmativeTeamId === params.teamId
+          ? { affirmativeTeamId: bye.teamId, affirmativeTeamName: outgoing.name }
+          : { negativeTeamId: bye.teamId, negativeTeamName: outgoing.name }),
+        flags: manualFlags(debate.flags),
+        updatedAt: new Date(),
+      })
+      .where(eq(debates.id, debate.id));
+  }
+  await db.update(byes).set(manualBye(params.teamId, ctx.userId)).where(eq(byes.id, bye.id));
+  await recomputeTeamStats((await requireRound(bye.roundId)).competitionId);
+
+  await writeAudit({
+    actorId: ctx.userId,
+    action: "bye.place_team",
+    entityType: "round",
+    entityId: bye.roundId,
+    details: { teamId: params.teamId, replacedTeamId: bye.teamId, debateId: debate?.id ?? null },
+  });
+  revalidateRound(bye.roundId);
+  return { displacedTeamId: debate ? null : bye.teamId, byeTeamId: params.teamId };
 }));
 
 /** Remove a team from one side of a debate (it returns to the unallocated tray). */
@@ -438,7 +513,7 @@ export const addDebate = action(atomic(async (params: {
         eq(debates.timeslotId, params.timeslotId)
       )
     );
-  const id = createId("deb");
+  const id = await nextId("debates");
   await db.insert(debates).values({
     id,
     roundId: round.id,
@@ -543,10 +618,7 @@ export const giveBye = action(atomic(async (params: { roundId: string; teamId: s
   await db.insert(byes).values({
     id: createId("bye"),
     roundId: round.id,
-    teamId: params.teamId,
-    reason: "Bye given manually",
-    automatic: false,
-    authorisedBy: ctx.userId,
+    ...manualBye(params.teamId, ctx.userId),
     drawVersionId: version?.id ?? null,
   });
   await recomputeTeamStats(round.competitionId);

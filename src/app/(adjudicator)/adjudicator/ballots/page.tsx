@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { adjudicatorAssignments, ballots, rounds } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
+import { isJudge } from "@/lib/adjudicators/roles";
 import { requireAuth } from "@/lib/auth/session";
 
 export default async function AdjudicatorBallotsPage() {
@@ -17,7 +18,8 @@ export default async function AdjudicatorBallotsPage() {
         .from(adjudicatorAssignments)
         .where(eq(adjudicatorAssignments.adjudicatorId, profile.id))
     : [];
-  const debateIds = assignments.map((a) => a.debateId);
+  // Trainees and shadowers have no ballot to enter.
+  const debateIds = assignments.filter((a) => isJudge(a.role)).map((a) => a.debateId);
   const debateRows =
     debateIds.length > 0
       ? await db.query.debates.findMany({ where: (t, { inArray: inA }) => inA(t.id, debateIds) })

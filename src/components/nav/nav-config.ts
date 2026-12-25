@@ -70,7 +70,6 @@ export const ROUND_STEPS = [
     icon: "CheckCircle2" as const,
   },
   { title: "Draw", slug: "draw", icon: "Shuffle" as const },
-  { title: "Matchups", slug: "matchups", icon: "Users" as const },
   { title: "Adjudicators", slug: "adjudicators", icon: "Gavel" as const },
   { title: "Display", slug: "display", icon: "Eye" as const },
   { title: "Results", slug: "results", icon: "ClipboardList" as const },

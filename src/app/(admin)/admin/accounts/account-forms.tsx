@@ -16,6 +16,7 @@ import {
 import { VenueSelect, type VenueOpt } from "./venue-select";
 import { EditIconButton } from "@/components/row-actions";
 import { unwrap } from "@/lib/action";
+import { LOGIN_METHOD_LABELS, LOGIN_METHODS, type LoginMethod } from "@/lib/auth/login-method";
 import type { AppRole } from "@/lib/permissions/types";
 
 type InstitutionOpt = { id: string; name: string; shortName: string };
@@ -26,12 +27,50 @@ type RoleRow = {
   venueId: string | null;
 };
 
+function LoginMethodField({
+  id,
+  value,
+  onChange,
+  googleEnabled,
+}: {
+  id: string;
+  value: LoginMethod;
+  onChange: (method: LoginMethod) => void;
+  googleEnabled: boolean;
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id}>Login method</label>
+      <Select
+        id={id}
+        className="w-full"
+        value={value}
+        onChange={onChange}
+        options={LOGIN_METHODS.map((method) => ({
+          value: method,
+          label: LOGIN_METHOD_LABELS[method],
+          disabled: method === "google" && !googleEnabled,
+        }))}
+      />
+      <p className="text-xs text-muted-foreground">
+        {!googleEnabled
+          ? "Google sign-in is not set up on this server, so accounts use a password."
+          : value === "google"
+            ? "Signs in with the Google account that has this email."
+            : "Signs in with a password."}
+      </p>
+    </div>
+  );
+}
+
 export function CreateAccountForm({
   institutions,
   venues,
+  googleEnabled,
 }: {
   institutions: InstitutionOpt[];
   venues: VenueOpt[];
+  googleEnabled: boolean;
 }) {
   const { message } = App.useApp();
   const [venueId, setVenueId] = useState("");
@@ -39,6 +78,7 @@ export function CreateAccountForm({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>("manual");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<AppRole>("coordinator");
   const [institutionIds, setInstitutionIds] = useState<string[]>([]);
@@ -70,7 +110,8 @@ export function CreateAccountForm({
                 await createAccount({
                   name,
                   email,
-                  password,
+                  loginMethod,
+                  password: loginMethod === "manual" ? password : undefined,
                   role,
                   institutionIds: role === "coordinator" ? institutionIds : [],
                   venueId: role === "head_adjudicator" ? venueId : null,
@@ -80,6 +121,7 @@ export function CreateAccountForm({
               setOpen(false);
               setName("");
               setEmail("");
+              setLoginMethod("manual");
               setPassword("");
               setInstitutionIds([]);
               router.refresh();
@@ -109,17 +151,25 @@ export function CreateAccountForm({
               required
             />
           </div>
-          <div className="space-y-1">
-            <label htmlFor="account-password">Password</label>
-            <Input
-              id="account-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              minLength={8}
-              required
-            />
-          </div>
+          <LoginMethodField
+            id="account-login-method"
+            value={loginMethod}
+            onChange={setLoginMethod}
+            googleEnabled={googleEnabled}
+          />
+          {loginMethod === "manual" ? (
+            <div className="space-y-1">
+              <label htmlFor="account-password">Password</label>
+              <Input
+                id="account-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                minLength={8}
+                required
+              />
+            </div>
+          ) : null}
           <div className="space-y-1">
             <label htmlFor="account-role">Role</label>
             <Select
@@ -176,8 +226,16 @@ export function ManageAccountButton({
   roles,
   institutions,
   venues,
+  googleEnabled,
 }: {
-  accountUser: { id: string; name: string; email: string; status: string };
+  accountUser: {
+    id: string;
+    name: string;
+    email: string;
+    status: string;
+    loginMethod: LoginMethod;
+  };
+  googleEnabled: boolean;
   roles: RoleRow[];
   institutions: InstitutionOpt[];
   venues: VenueOpt[];
@@ -187,6 +245,7 @@ export function ManageAccountButton({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(accountUser.name);
   const [email, setEmail] = useState(accountUser.email);
+  const [loginMethod, setLoginMethod] = useState(accountUser.loginMethod);
   const [password, setPassword] = useState("");
   const [assignInstitutionId, setAssignInstitutionId] = useState(institutions[0]?.id ?? "");
   const [addVenueId, setAddVenueId] = useState("");
@@ -222,6 +281,7 @@ export function ManageAccountButton({
 
           setName(accountUser.name);
           setEmail(accountUser.email);
+          setLoginMethod(accountUser.loginMethod);
           setPassword("");
         }}
       />
@@ -239,7 +299,7 @@ export function ManageAccountButton({
               e.preventDefault();
               setLoading(true);
               try {
-                unwrap(await updateUserProfile(accountUser.id, { name, email }));
+                unwrap(await updateUserProfile(accountUser.id, { name, email, loginMethod }));
                 message.success("Profile updated");
                 router.refresh();
               } catch (err) {
@@ -268,6 +328,12 @@ export function ManageAccountButton({
                 required
               />
             </div>
+            <LoginMethodField
+              id="account-login-method-2"
+              value={loginMethod}
+              onChange={setLoginMethod}
+              googleEnabled={googleEnabled}
+            />
             <Button type="primary" htmlType="submit" size="small" disabled={loading}>
               Save profile
             </Button>

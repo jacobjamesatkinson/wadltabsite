@@ -20,11 +20,8 @@ export type ScoreSummary = {
   drawStrength: number | null;
 };
 
-export function summariseScores(
-  teamId: string,
-  allDebates: Debate[],
-  allBallots: Ballot[]
-): ScoreSummary {
+/** Every team's totals from confirmed ballots, by team ID. */
+function confirmedTotals(allDebates: Debate[], allBallots: Ballot[]): Map<string, number[]> {
   const confirmed = new Map(
     allBallots.filter((b) => b.status === "accepted" && !b.discarded).map((b) => [b.debateId, b])
   );
@@ -35,19 +32,38 @@ export function summariseScores(
     if (list) list.push(points);
     else totals.set(id, [points]);
   };
-  const opponents: string[] = [];
   for (const d of allDebates) {
     const ballot = confirmed.get(d.id);
-    if (ballot) {
-      add(d.affirmativeTeamId, ballot.affirmativePoints);
-      add(d.negativeTeamId, ballot.negativePoints);
-    }
+    if (!ballot) continue;
+    add(d.affirmativeTeamId, ballot.affirmativePoints);
+    add(d.negativeTeamId, ballot.negativePoints);
+  }
+  return totals;
+}
+
+const mean = (list: number[]) => list.reduce((sum, n) => sum + n, 0) / list.length;
+
+/** Average total score of every team with a confirmed result, by team ID. */
+export function teamAverages(allDebates: Debate[], allBallots: Ballot[]): Map<string, number> {
+  return new Map(
+    [...confirmedTotals(allDebates, allBallots)].map(([id, list]) => [id, mean(list)])
+  );
+}
+
+export function summariseScores(
+  teamId: string,
+  allDebates: Debate[],
+  allBallots: Ballot[]
+): ScoreSummary {
+  const totals = confirmedTotals(allDebates, allBallots);
+  const opponents: string[] = [];
+  for (const d of allDebates) {
     if (d.affirmativeTeamId === teamId && d.negativeTeamId) opponents.push(d.negativeTeamId);
     if (d.negativeTeamId === teamId && d.affirmativeTeamId) opponents.push(d.affirmativeTeamId);
   }
 
   const own = totals.get(teamId) ?? [];
-  const average = own.length > 0 ? own.reduce((sum, n) => sum + n, 0) / own.length : null;
+  const average = own.length > 0 ? mean(own) : null;
   const deviation =
     average != null && own.length > 1
       ? Math.sqrt(own.reduce((sum, n) => sum + (n - average) ** 2, 0) / own.length)

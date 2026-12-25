@@ -1,6 +1,8 @@
 "use client";
 
 import { App, Button, Input, Select } from "antd";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import {
@@ -14,21 +16,24 @@ import {
   addDebate,
   giveBye,
   placeTeam,
+  placeTeamOnBye,
   removeBye,
   removeDebate,
   setDebateRoom,
   swapSides,
   unplaceTeam,
 } from "@/app/actions/draws";
+import { ByeComment } from "@/components/bye-comment";
 import { DivisionChip } from "@/components/division-chip";
 import { unwrap } from "@/lib/action";
-import type { DrawView, DrawViewDebate, DrawViewTeam } from "@/lib/draw/view";
+import { panelNames } from "@/lib/adjudicators/roles";
+import type { DrawView, DrawViewBye, DrawViewDebate, DrawViewTeam } from "@/lib/draw/view";
 import { cn } from "@/lib/utils";
-import { DrawFlags } from "../draw/draw-flags";
+import { DrawFlags } from "./draw-flags";
 
 type DragPayload = { teamId: string };
 
-function compatible(team: DrawViewTeam, debate: DrawViewDebate) {
+function compatible(team: DrawViewTeam, debate: DrawViewDebate | DrawViewBye) {
   return (
     (!debate.venueId || team.venueId === debate.venueId) &&
     (!debate.timeslotId || team.timeslotId === debate.timeslotId) &&
@@ -38,6 +43,7 @@ function compatible(team: DrawViewTeam, debate: DrawViewDebate) {
 
 function TeamChip({
   team,
+  logo,
   onRemove,
   selected,
   onSelect,
@@ -45,6 +51,7 @@ function TeamChip({
   dense = false,
 }: {
   team: DrawViewTeam;
+  logo?: string;
   onRemove?: () => void;
   selected?: boolean;
   onSelect?: () => void;
@@ -71,6 +78,17 @@ function TeamChip({
       title={team.institutionName ?? undefined}
     >
       <HolderOutlined className="text-muted-foreground" />
+      {logo ? (
+        <Image
+          src={logo}
+          alt=""
+          width={20}
+          height={20}
+          unoptimized
+          draggable={false}
+          className="size-5 shrink-0 object-contain"
+        />
+      ) : null}
       <span className="truncate font-medium">{team.name}</span>
       <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
         {team.wins}–{team.losses}
@@ -94,24 +112,26 @@ function TeamChip({
 
 function Slot({
   team,
-  side,
-  debate,
-  active,
+  logo,
+  selectedTeam,
   eligible,
+  onSelect,
   onDrop,
   onRemove,
-  onClickEmpty,
 }: {
   team: DrawViewTeam | null;
-  side: "affirmative" | "negative";
-  debate: DrawViewDebate;
-  active: boolean;
+  logo?: string;
+  /** The team picked by clicking, waiting for a place. */
+  selectedTeam: DrawViewTeam | null;
+  /** Whether the selected team may go here. */
   eligible: boolean;
+  onSelect: (teamId: string | null) => void;
   onDrop: (teamId: string) => void;
   onRemove: () => void;
-  onClickEmpty: () => void;
 }) {
   const [over, setOver] = React.useState(false);
+  const active = selectedTeam !== null;
+  const isSelected = active && selectedTeam.id === team?.id;
   return (
     <div
       onDragOver={(e) => {
@@ -136,16 +156,26 @@ function Slot({
         over && eligible && "bg-primary",
         active && !eligible && "opacity-40"
       )}
-      data-side={side}
-      data-debate={debate.id}
     >
       {team ? (
-        <TeamChip team={team} onRemove={onRemove} />
+        <TeamChip
+          team={team}
+          logo={logo}
+          onRemove={onRemove}
+          selected={isSelected}
+          onSelect={() => {
+            if (isSelected) onSelect(null);
+            else if (active && eligible) onDrop(selectedTeam.id);
+            else onSelect(team.id);
+          }}
+        />
       ) : (
         <Button
           block
           type="dashed"
-          onClick={onClickEmpty}
+          onClick={() => {
+            if (active && eligible) onDrop(selectedTeam.id);
+          }}
           className={cn(
             "h-9! px-1! text-xs!",
             active && eligible && "bg-primary! text-foreground!"
@@ -158,7 +188,14 @@ function Slot({
   );
 }
 
-export function MatchupsEditor({ view }: { view: DrawView }) {
+export function MatchupsEditor({
+  view,
+  logos,
+}: {
+  view: DrawView;
+  /** Logo address by institution ID. */
+  logos: Record<string, string>;
+}) {
   const { message, modal } = App.useApp();
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
@@ -173,11 +210,18 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
   const run = (fn: () => Promise<unknown>, success?: string) =>
     startTransition(async () => {
       try {
-        const result = unwrap(await fn()) as { displacedTeamId?: string | null } | void;
+        const result = unwrap(await fn()) as {
+          displacedTeamId?: string | null;
+          byeTeamId?: string | null;
+        } | void;
         if (success) message.success(success);
         if (result && "displacedTeamId" in result && result.displacedTeamId) {
           const displaced = teamMap.get(result.displacedTeamId);
-          if (displaced) message.info(`${displaced.name} moved to the tray`);
+          if (displaced) message.info(`${displaced.name} moved to unallocated teams`);
+        }
+        if (result && "byeTeamId" in result && result.byeTeamId) {
+          const onBye = teamMap.get(result.byeTeamId);
+          if (onBye) message.info(`${onBye.name} now has the bye`);
         }
         setSelectedTeamId(null);
         router.refresh();
@@ -188,6 +232,9 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
 
   const place = (debateId: string, side: "affirmative" | "negative", teamId: string) =>
     run(() => placeTeam({ debateId, side, teamId }));
+
+  const logoFor = (team: DrawViewTeam | null) =>
+    team?.institutionId ? logos[team.institutionId] : undefined;
 
   const unallocated = view.unallocated.filter((t) =>
     query.trim() ? t.name.toLowerCase().includes(query.trim().toLowerCase()) : true
@@ -227,8 +274,11 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
         {view.groups.map((group) => {
           const venue = view.venues.find((v) => v.id === group.venueId);
           const usedRooms = new Set(group.debates.map((d) => d.roomId).filter(Boolean));
+          const count = group.debates.length + group.byes.length;
           const divisionsInGroup = [
-            ...new Set(group.debates.map((d) => d.divisionId).filter(Boolean)),
+            ...new Set(
+              [...group.debates, ...group.byes].map((d) => d.divisionId).filter(Boolean)
+            ),
           ] as string[];
           return (
             <section key={group.key} className="space-y-2">
@@ -236,19 +286,21 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                 {group.venueName}
                 <span className="font-normal text-muted-foreground">{group.timeslotLabel}</span>
                 <span className="ml-auto text-xs font-normal text-muted-foreground">
-                  {group.debates.length} room{group.debates.length === 1 ? "" : "s"}
+                  {count} debate{count === 1 ? "" : "s"}
                 </span>
               </h2>
 
               <div className="overflow-x-auto rounded-lg bg-white p-2">
-                <div className="min-w-[640px]">
-                  <div className="grid grid-cols-[84px_40px_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,100px)_32px] items-center gap-2 px-2 pt-2.5 pb-1 text-xs font-bold">
+                <div className="min-w-[860px]">
+                  <div className="grid grid-cols-[84px_40px_90px_minmax(0,1fr)_32px_minmax(0,1fr)_110px_90px_32px] items-center gap-2 px-2 pt-2.5 pb-1 text-xs font-bold">
                     <span>Room</span>
                     <span className="text-right">Brkt</span>
+                    <span>Division</span>
                     <span>Affirmative</span>
                     <span />
                     <span>Negative</span>
-                    <span>Flags</span>
+                    <span>Adjudicator</span>
+                    <span>Comment</span>
                     <span />
                   </div>
                   {group.debates.map((d) => {
@@ -256,7 +308,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                     return (
                       <div
                         key={d.id}
-                        className="grid grid-cols-[84px_40px_minmax(0,1fr)_32px_minmax(0,1fr)_minmax(0,100px)_32px] items-center gap-2 px-2 py-1"
+                        className="grid grid-cols-[84px_40px_90px_minmax(0,1fr)_32px_minmax(0,1fr)_110px_90px_32px] items-center gap-2 px-2 py-1"
                       >
                         <Select
                           size="small"
@@ -280,18 +332,18 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                         <span className="text-right text-xs tabular-nums text-muted-foreground">
                           {d.bracket ?? "—"}
                         </span>
+                        <div className="min-w-0 overflow-hidden">
+                          <DivisionChip name={d.divisionName} color={d.divisionChipColor} />
+                        </div>
                         <Slot
                           team={d.affirmative}
-                          side="affirmative"
-                          debate={d}
-                          active={!!selectedTeam}
+                          logo={logoFor(d.affirmative)}
+                          selectedTeam={selectedTeam}
                           eligible={eligible}
+                          onSelect={setSelectedTeamId}
                           onDrop={(teamId) => place(d.id, "affirmative", teamId)}
                           onRemove={() =>
                             run(() => unplaceTeam({ debateId: d.id, side: "affirmative" }))
-                          }
-                          onClickEmpty={() =>
-                            selectedTeam && eligible && place(d.id, "affirmative", selectedTeam.id)
                           }
                         />
                         <Button
@@ -303,23 +355,31 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                         />
                         <Slot
                           team={d.negative}
-                          side="negative"
-                          debate={d}
-                          active={!!selectedTeam}
+                          logo={logoFor(d.negative)}
+                          selectedTeam={selectedTeam}
                           eligible={eligible}
+                          onSelect={setSelectedTeamId}
                           onDrop={(teamId) => place(d.id, "negative", teamId)}
                           onRemove={() =>
                             run(() => unplaceTeam({ debateId: d.id, side: "negative" }))
                           }
-                          onClickEmpty={() =>
-                            selectedTeam && eligible && place(d.id, "negative", selectedTeam.id)
-                          }
                         />
+                        <span
+                          className={cn(
+                            "min-w-0 text-xs",
+                            d.adjudicators.length === 0 && "text-muted-foreground"
+                          )}
+                        >
+                          <Link
+                            href={`/admin/debates/${d.id}`}
+                            title="Open this debate's record"
+                            className="plain-link"
+                          >
+                            {panelNames(d.adjudicators) || "Unallocated"}
+                          </Link>
+                        </span>
                         <div className="min-w-0 overflow-hidden">
                           <DrawFlags flags={d.flags} />
-                          {d.divisionId && divisionsInGroup.length > 1 ? (
-                            <DivisionChip name={d.divisionName} color={d.divisionChipColor} />
-                          ) : null}
                         </div>
                         <Button
                           type="text"
@@ -341,6 +401,35 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                       </div>
                     );
                   })}
+
+                  {group.byes.map((b) => (
+                    <div
+                      key={b.id}
+                      className="grid grid-cols-[84px_40px_90px_minmax(0,1fr)_32px_minmax(0,1fr)_110px_90px_32px] items-center gap-2 px-2 py-1"
+                    >
+                      <span />
+                      <span />
+                      <div className="min-w-0 overflow-hidden">
+                        <DivisionChip name={b.divisionName} color={b.divisionChipColor} />
+                      </div>
+                      <Slot
+                        team={b.team}
+                        logo={logoFor(b.team)}
+                        selectedTeam={selectedTeam}
+                        eligible={selectedTeam ? compatible(selectedTeam, b) : true}
+                        onSelect={setSelectedTeamId}
+                        onDrop={(teamId) => run(() => placeTeamOnBye({ byeId: b.id, teamId }))}
+                        onRemove={() => run(() => removeBye(b.id), "Bye removed")}
+                      />
+                      <span />
+                      <span className="px-2 text-sm text-muted-foreground">Bye</span>
+                      <span />
+                      <span className="text-xs">
+                        <ByeComment team={b.team.name} round={view.round.name} />
+                      </span>
+                      <span />
+                    </div>
+                  ))}
 
                   <div className="flex items-center gap-2 px-2 pt-1 pb-2">
                     {addingFor === group.key ? (
@@ -396,26 +485,6 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
           );
         })}
 
-        {view.byes.length > 0 ? (
-          <section className="space-y-2">
-            <h2 className="text-base font-semibold">Byes</h2>
-            <ul className="rounded-lg bg-white">
-              {view.byes.map((b) => (
-                <li key={b.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                  <span className="font-medium">{b.team.name}</span>
-                  <span className="text-xs text-muted-foreground">{b.reason}</span>
-                  <Button
-                    size="small"
-                    className="ml-auto"
-                    onClick={() => run(() => removeBye(b.id), "Bye removed")}
-                  >
-                    Remove bye
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
       </div>
 
       <aside className="xl:sticky xl:top-16 xl:self-start">
@@ -435,7 +504,8 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
               allowClear
             />
             <p className="text-xs text-muted-foreground">
-              Drag a team into a room, or click it and then click an empty slot.
+              Drag a team onto a debate or a bye, or click a team and then click where it should go.
+              A team swapped out of a bye trades places with the team it replaces.
             </p>
           </div>
           <div className="max-h-[70vh] space-y-3 overflow-y-auto p-3">
@@ -456,6 +526,7 @@ export function MatchupsEditor({ view }: { view: DrawView }) {
                     <div className="min-w-0 flex-1">
                       <TeamChip
                         team={t}
+                        logo={logoFor(t)}
                         dense
                         selected={selectedTeamId === t.id}
                         onSelect={() => setSelectedTeamId((cur) => (cur === t.id ? null : t.id))}

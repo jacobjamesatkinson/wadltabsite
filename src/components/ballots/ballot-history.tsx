@@ -12,13 +12,13 @@ export function BallotHistory({ debate }: { debate: BallotDebate }) {
         ? debate.negative?.name
         : "Draw";
   return (
-    <Card title="Ballot history" styles={{ body: { padding: 0 } }}>
+    <Card title="Ballot history" styles={{ body: { paddingTop: 0 } }}>
       <ul className="text-sm">
         {debate.versions.map((v) => (
           <li
             key={v.id}
             className={cn(
-              "flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2",
+              "flex flex-wrap items-center gap-x-4 gap-y-1 py-2",
               v.discarded && "text-muted-foreground line-through"
             )}
           >

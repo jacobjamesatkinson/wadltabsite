@@ -23,7 +23,7 @@ export function generateId(
   return typeof prefixOrOptions === "string" ? `${prefixOrOptions}_${id}` : id;
 }
 
-/** App entity ids (prefixed nanoid). */
+/** Random IDs for accounts and behind-the-scenes rows. Records people open use lib/next-id. */
 export function createId(prefix?: string) {
   const id = nanoid(16);
   return prefix ? `${prefix}_${id}` : id;

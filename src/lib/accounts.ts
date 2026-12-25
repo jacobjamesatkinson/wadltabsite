@@ -8,13 +8,17 @@ import {
   userRoles,
 } from "@/db/schema";
 import { createId } from "@/lib/id";
+import type { LoginMethod } from "@/lib/auth/login-method";
+import { nextId } from "@/lib/next-id";
 import type { AppRole } from "@/lib/permissions/types";
 
-/** Create a user with a password and role. Call inside `atomic`. */
+/** Create a user with a role, and a password if given. Call inside `atomic`. */
 export async function insertAccount(data: {
   name: string;
   email: string;
-  password: string;
+  /** Google accounts can go without one. */
+  password?: string;
+  loginMethod?: LoginMethod;
   role: AppRole;
   institutionIds?: string[];
   /** Head adjudicators only; null = every venue. */
@@ -27,14 +31,17 @@ export async function insertAccount(data: {
     email: data.email.toLowerCase(),
     emailVerified: true,
     status: "active",
+    loginMethod: data.loginMethod ?? "manual",
   });
-  await db.insert(account).values({
-    id: createId("acc"),
-    accountId: userId,
-    providerId: "credential",
-    userId,
-    password: await hashPassword(data.password),
-  });
+  if (data.password) {
+    await db.insert(account).values({
+      id: createId("acc"),
+      accountId: userId,
+      providerId: "credential",
+      userId,
+      password: await hashPassword(data.password),
+    });
+  }
 
   if (data.role === "coordinator") {
     for (const institutionId of data.institutionIds ?? []) {
@@ -62,7 +69,7 @@ export async function insertAccount(data: {
   });
   if (data.role === "adjudicator") {
     await db.insert(adjudicatorProfiles).values({
-      id: createId("adj"),
+      id: await nextId("adjudicator_profiles"),
       userId,
       active: true,
     });

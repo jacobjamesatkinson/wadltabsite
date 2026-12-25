@@ -4,6 +4,8 @@ import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { ByeComment } from "@/components/bye-comment";
+import { TeamWithLogo } from "@/components/team-with-logo";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { PublicDrawRow } from "./types";
@@ -32,6 +34,8 @@ export function PublicDrawDivisionTable({
     [rows]
   );
   const timeslotOptions = React.useMemo(() => uniqueOptions(rows.map((r) => r.timeslot)), [rows]);
+
+  const hasLogos = rows.some((r) => r.affirmativeLogo || r.negativeLogo);
 
   const columns = React.useMemo<ColumnDef<DataTableFeatures, PublicDrawRow>[]>(
     () => [
@@ -86,6 +90,11 @@ export function PublicDrawDivisionTable({
         id: `${idPrefix}-affirmative`,
         accessorKey: "affirmative",
         header: "Affirmative",
+        cell: ({ row }) => (
+          <TeamWithLogo logo={row.original.affirmativeLogo} reserve={hasLogos}>
+            {row.original.affirmative}
+          </TeamWithLogo>
+        ),
         filterFn: (row, _columnId, filterValue) => {
           const q = String(filterValue ?? "")
             .trim()
@@ -107,6 +116,11 @@ export function PublicDrawDivisionTable({
         id: `${idPrefix}-negative`,
         accessorKey: "negative",
         header: "Negative",
+        cell: ({ row }) => (
+          <TeamWithLogo logo={row.original.negativeLogo} reserve={hasLogos}>
+            {row.original.negative}
+          </TeamWithLogo>
+        ),
         meta: { label: "Negative", variant: "text" },
         enableColumnFilter: false,
       },
@@ -114,12 +128,20 @@ export function PublicDrawDivisionTable({
         id: `${idPrefix}-comments`,
         accessorKey: "comments",
         header: "Comments",
-        cell: ({ row }) => <span className="text-muted-foreground">{row.original.comments}</span>,
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">
+            {row.original.bye ? (
+              <ByeComment team={row.original.affirmative} round={row.original.roundName} />
+            ) : (
+              row.original.comments
+            )}
+          </span>
+        ),
         meta: { label: "Comments", variant: "text" },
         enableColumnFilter: false,
       },
     ],
-    [idPrefix, venueOptions, dateOptions, timeslotOptions]
+    [idPrefix, venueOptions, dateOptions, timeslotOptions, hasLogos]
   );
 
   const { table } = useDataTable({

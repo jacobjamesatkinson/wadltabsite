@@ -1,7 +1,8 @@
 "use server";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { db } from "@/db";
 import {
   adjudicatorAvailability,
@@ -12,11 +13,12 @@ import {
   teamAvailability,
   teams,
   user,
+  venues,
 } from "@/db/schema";
 import { action, UserError } from "@/lib/action";
 import { getAuthContext, requirePerm } from "@/lib/auth/session";
 import { createId } from "@/lib/id";
-import { hasPermission, requirePermission } from "@/lib/permissions";
+import { requirePermission } from "@/lib/permissions";
 
 export const setTeamAvailability = action(async (
   roundId: string,
@@ -88,61 +90,63 @@ export const setRoomAvailability = action(async (
   revalidatePath(`/admin/rounds/${roundId}/draw`);
 });
 
-async function roundTimeslots(roundId: string) {
-  const round = await db.query.rounds.findFirst({
-    where: (t, { eq: e }) => e(t.id, roundId),
-  });
-  if (!round) throw new UserError("NOT_FOUND");
-  return db
-    .select()
-    .from(competitionTimeslots)
-    .where(eq(competitionTimeslots.competitionId, round.competitionId))
-    .orderBy(asc(competitionTimeslots.sortOrder), asc(competitionTimeslots.startsAt));
-}
-
-/** Set adjudicator availability for one round + competition timeslot. */
-async function setAdjudicatorTimeslotAvailabilityInner(
+async function saveAdjudicatorAvailability(
   roundId: string,
   adjudicatorId: string,
-  timeslotId: string,
+  places: Array<{ venueId: string; timeslotId: string }>,
   available: boolean
 ) {
-  const ctx = await getAuthContext();
-  if (!ctx) throw new UserError("UNAUTHORIZED");
-  const profile = await db.query.adjudicatorProfiles.findFirst({
-    where: (t, { eq: e }) => e(t.id, adjudicatorId),
-  });
-  if (!profile) throw new UserError("NOT_FOUND");
-  if (profile.userId !== ctx.userId && !hasPermission(ctx, "adjudicators:manage")) {
-    throw new UserError("FORBIDDEN");
-  }
-
-  const existing = await db.query.adjudicatorAvailability.findFirst({
-    where: (t, { and: a, eq: e }) =>
-      a(e(t.adjudicatorId, adjudicatorId), e(t.roundId, roundId), e(t.timeslotId, timeslotId)),
-  });
-  if (existing) {
+  if (places.length > 0) {
     await db
-      .update(adjudicatorAvailability)
-      .set({ available })
-      .where(eq(adjudicatorAvailability.id, existing.id));
-  } else {
-    await db.insert(adjudicatorAvailability).values({
-      id: createId("aav"),
-      adjudicatorId,
-      roundId,
-      timeslotId,
-      available,
-    });
+      .insert(adjudicatorAvailability)
+      .values(places.map((p) => ({ id: createId("aav"), adjudicatorId, roundId, ...p, available })))
+      .onConflictDoUpdate({
+        target: [
+          adjudicatorAvailability.adjudicatorId,
+          adjudicatorAvailability.roundId,
+          adjudicatorAvailability.venueId,
+          adjudicatorAvailability.timeslotId,
+        ],
+        set: { available },
+      });
   }
-
   revalidatePath(`/admin/rounds/${roundId}/availability`);
   revalidatePath(`/admin/rounds/${roundId}/adjudicators`);
+  revalidatePath(`/admin/adjudicators/${adjudicatorId}`);
   revalidatePath("/adjudicator/availability");
 }
-export const setAdjudicatorTimeslotAvailability = action(setAdjudicatorTimeslotAvailabilityInner);
 
-/** Toggle adjudicator availability for every timeslot in the round. */
+const availabilitySchema = z.object({
+  adjudicatorId: z.string(),
+  roundId: z.string(),
+  venueId: z.string(),
+  timeslotIds: z.array(z.string()).min(1).max(50),
+  available: z.boolean(),
+});
+
+/** Say whether an adjudicator can judge at one venue in a round, for the timeslots given. */
+export const setAdjudicatorAvailability = action(async (
+  input: z.infer<typeof availabilitySchema>
+) => {
+  const ctx = await getAuthContext();
+  if (!ctx) throw new UserError("UNAUTHORIZED");
+  const data = availabilitySchema.parse(input);
+  const profile = await db.query.adjudicatorProfiles.findFirst({
+    where: (t, { eq: e }) => e(t.id, data.adjudicatorId),
+  });
+  if (!profile) throw new UserError("NOT_FOUND");
+  if (ctx.status !== "active" || profile.userId !== ctx.userId) {
+    requirePermission(ctx, "adjudicators:manage");
+  }
+  await saveAdjudicatorAvailability(
+    data.roundId,
+    data.adjudicatorId,
+    [...new Set(data.timeslotIds)].map((timeslotId) => ({ venueId: data.venueId, timeslotId })),
+    data.available
+  );
+});
+
+/** Set one adjudicator's availability at every venue and timeslot in the round. */
 export const setAdjudicatorRoundAvailability = action(async (
   roundId: string,
   adjudicatorId: string,
@@ -152,17 +156,31 @@ export const setAdjudicatorRoundAvailability = action(async (
   if (!ctx) throw new UserError("UNAUTHORIZED");
   requirePermission(ctx, "adjudicators:manage");
 
-  const slots = await roundTimeslots(roundId);
-  for (const slot of slots) {
-    await setAdjudicatorTimeslotAvailabilityInner(roundId, adjudicatorId, slot.id, available);
-  }
-  revalidatePath(`/admin/rounds/${roundId}/availability`);
+  const round = await db.query.rounds.findFirst({ where: (t, { eq: e }) => e(t.id, roundId) });
+  if (!round) throw new UserError("NOT_FOUND");
+  const [slots, venueRows] = await Promise.all([
+    db
+      .select({ id: competitionTimeslots.id })
+      .from(competitionTimeslots)
+      .where(eq(competitionTimeslots.competitionId, round.competitionId)),
+    db.select({ id: venues.id }).from(venues).where(eq(venues.status, "active")),
+  ]);
+  await saveAdjudicatorAvailability(
+    roundId,
+    adjudicatorId,
+    venueRows.flatMap((v) => slots.map((s) => ({ venueId: v.id, timeslotId: s.id }))),
+    available
+  );
 });
 
 export type AvailabilityItem = {
   id: string;
   name: string;
   available: boolean;
+  /** Said under the name when they can only do part of the round. */
+  note?: string;
+  /** Record page, where one exists. */
+  href?: string;
 };
 
 export async function loadRoundAvailability(roundId: string): Promise<{
@@ -173,7 +191,7 @@ export async function loadRoundAvailability(roundId: string): Promise<{
   // Exported here, so callable by anyone; the admin layout's check does not cover it.
   await requirePerm("draws:manage");
 
-  const [teamRows, roomRows, adjRows, users, teamAvail, roomAvail, adjAvail] =
+  const [teamRows, roomRows, adjRows, users, teamAvail, roomAvail, adjAvail, venueRows, slotRows] =
     await Promise.all([
       db.select().from(teams).where(eq(teams.status, "active")),
       db.select().from(rooms),
@@ -184,16 +202,24 @@ export async function loadRoundAvailability(roundId: string): Promise<{
       db
         .select()
         .from(adjudicatorAvailability)
-        .where(and(eq(adjudicatorAvailability.roundId, roundId))),
+        .where(
+          and(
+            eq(adjudicatorAvailability.roundId, roundId),
+            eq(adjudicatorAvailability.available, false)
+          )
+        ),
+      db.select({ id: venues.id }).from(venues).where(eq(venues.status, "active")),
+      db.select({ id: competitionTimeslots.id }).from(competitionTimeslots),
     ]);
 
   const userName = new Map(users.map((u) => [u.id, u.name]));
   const teamAvailMap = new Map(teamAvail.map((a) => [a.teamId, a.available]));
   const roomAvailMap = new Map(roomAvail.map((a) => [a.roomId, a.available]));
 
-  const adjFalse = new Set(
-    adjAvail.filter((a) => !a.available).map((a) => a.adjudicatorId)
-  );
+  const activeVenues = new Set(venueRows.map((x) => x.id));
+  const places = venueRows.length * slotRows.length;
+  const ruledOut = (id: string) =>
+    adjAvail.filter((a) => a.adjudicatorId === id && activeVenues.has(a.venueId)).length;
 
   return {
     teams: teamRows.map((t) => ({
@@ -206,10 +232,16 @@ export async function loadRoundAvailability(roundId: string): Promise<{
       name: r.identifier,
       available: roomAvailMap.get(r.id) ?? r.available,
     })),
-    adjudicators: adjRows.map((a) => ({
-      id: a.id,
-      name: userName.get(a.userId) ?? a.id,
-      available: !adjFalse.has(a.id),
-    })),
+    adjudicators: adjRows.map((a) => {
+      const out = ruledOut(a.id);
+      const free = places - out;
+      return {
+        id: a.id,
+        name: userName.get(a.userId) ?? a.id,
+        available: free > 0,
+        note: out > 0 && free > 0 ? `Free for ${free} of ${places} timeslots` : undefined,
+        href: `/admin/adjudicators/${a.id}`,
+      };
+    }),
   };
 }

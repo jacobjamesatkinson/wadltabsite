@@ -12,9 +12,9 @@ import { LoginForm } from "./login-form";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ invite?: string | string[] }>;
+  searchParams: Promise<{ invite?: string | string[]; error?: string | string[] }>;
 }) {
-  const { invite } = await searchParams;
+  const { invite, error } = await searchParams;
   if (typeof invite === "string") {
     const invitation = await db.query.invitations.findFirst({
       where: (t, { and, eq, gt, isNull }) =>
@@ -46,7 +46,9 @@ export default async function LoginPage({
       notice={
         invite
           ? "This invitation has expired or was already used. Ask an admin for a new one."
-          : undefined
+          : error
+            ? "Google sign-in did not work. Use the Google account with the same email as your account here, or ask an admin."
+            : undefined
       }
     />
     </>

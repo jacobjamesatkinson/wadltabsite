@@ -1,5 +1,7 @@
 export type PublicDrawRow = {
   id: string;
+  /** Not a debate: the affirmative team sits this round out. */
+  bye: boolean;
   venue: string;
   venueId: string | null;
   venueAddress: string;
@@ -11,6 +13,8 @@ export type PublicDrawRow = {
   timeslotId: string | null;
   affirmative: string;
   negative: string;
+  affirmativeLogo: string | null;
+  negativeLogo: string | null;
   /** Institution names for either team in the debate (for filtering). */
   institutions: string[];
   adjudicators: string;

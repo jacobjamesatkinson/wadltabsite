@@ -8,7 +8,7 @@ import { postponementRequests } from "@/db/schema";
 import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
-import { createId } from "@/lib/id";
+import { nextId } from "@/lib/next-id";
 import {
   canAccessInstitution,
   hasPermission,
@@ -40,7 +40,7 @@ export const requestPostponement = action(atomic(async (debateId: string, reason
     own?.institutionId ?? teamRows.find((t) => t.institutionId)?.institutionId;
   if (!institutionId) throw new UserError("Team has no institution for postponement");
 
-  const id = createId("pp");
+  const id = await nextId("postponement_requests");
   await db.insert(postponementRequests).values({
     id,
     debateId: data.debateId,

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/db";
 import { loadAllocationData } from "@/lib/adjudicators/load";
-import { formatDisplayDate, formatLocalDate, parseLocalDate } from "@/lib/roster/dates";
 import { RoundStepNav } from "../round-step-nav";
 import { AllocationGrid } from "./allocation-grid";
 
@@ -17,10 +16,10 @@ export default async function RoundAdjudicatorsPage({
   searchParams,
 }: {
   params: Promise<{ roundId: string }>;
-  searchParams: Promise<{ venue?: string }>;
+  searchParams: Promise<{ venue?: string; debate?: string }>;
 }) {
   const { roundId } = await params;
-  const { venue: venueParam } = await searchParams;
+  const { venue: venueParam, debate: debateParam } = await searchParams;
   const round = await db.query.rounds.findFirst({
     where: (t, { eq: e }) => e(t.id, roundId),
   });
@@ -28,7 +27,9 @@ export default async function RoundAdjudicatorsPage({
   if (round.drawStatus === "none") redirect(`/admin/rounds/${roundId}/draw`);
 
   const data = await loadAllocationData(roundId);
-  const venue = data.venues.find((v) => v.id === venueParam) ?? data.venues[0] ?? null;
+  const debateVenue = data.venues.find((v) => v.cells.some((c) => c.debateId === debateParam));
+  const venue =
+    debateVenue ?? data.venues.find((v) => v.id === venueParam) ?? data.venues[0] ?? null;
 
   return (
     <div className="space-y-4">
@@ -38,10 +39,8 @@ export default async function RoundAdjudicatorsPage({
         <AllocationGrid
           data={data}
           venueId={venue.id}
-          roundName={round.name}
-          dateLabel={
-            round.date ? formatDisplayDate(parseLocalDate(formatLocalDate(round.date))) : null
-          }
+          isAdmin
+          initialDebateId={debateVenue ? debateParam : undefined}
           statusLabel={DRAW_STATUS_LABELS[round.drawStatus] ?? round.drawStatus}
           nextHref={`/admin/rounds/${roundId}/display`}
           venueLinks={Object.fromEntries(

@@ -52,7 +52,7 @@ export default async function RoundDisplayPage({
             value: missingRooms,
             warn: missingRooms > 0,
             extra: missingRooms ? (
-              <Link href={`/admin/rounds/${roundId}/matchups`}>Assign rooms</Link>
+              <Link href={`/admin/rounds/${roundId}/draw`}>Assign rooms</Link>
             ) : null,
           },
           {

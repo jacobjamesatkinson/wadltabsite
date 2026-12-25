@@ -62,7 +62,6 @@ export default async function TeamsPage() {
             return {
               id: t.id,
               name: formatTeamDisplayName(t, inst),
-              identifier: t.identifier,
               institution: inst?.shortName ?? "—",
               division: t.divisionId
                 ? divMap.get(t.divisionId)?.name ?? "—"
@@ -90,7 +89,6 @@ export default async function TeamsPage() {
                 venueId: t.venueId,
                 timeslotId: t.timeslotId,
                 name: t.name,
-                identifier: t.identifier,
                 status: t.status,
               },
             };

@@ -51,7 +51,6 @@ export default async function CoordinatorTeamsPage() {
       return {
         id: t.id,
         name: formatTeamDisplayName(t, institution ?? null),
-        identifier: t.identifier,
         institution: institution?.name ?? "—",
         division: t.divisionId ? (divMap.get(t.divisionId)?.name ?? "—") : "—",
         divisionSort: t.divisionId ? (divMap.get(t.divisionId)?.sortOrder ?? 999) : 999,

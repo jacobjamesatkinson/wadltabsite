@@ -8,7 +8,7 @@ import { competitionTimeslots } from "@/db/schema";
 import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
-import { createId } from "@/lib/id";
+import { nextId } from "@/lib/next-id";
 import { requirePermission } from "@/lib/permissions";
 import {
   parseTimeslotTime,
@@ -41,7 +41,7 @@ export const createCompetitionTimeslot = action(async (input: {
     throw new UserError("A timeslot already exists for that time");
   }
 
-  const id = createId("cts");
+  const id = await nextId("competition_timeslots");
   await db.insert(competitionTimeslots).values({
     id,
     competitionId: data.competitionId,

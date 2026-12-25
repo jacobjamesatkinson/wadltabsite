@@ -8,7 +8,7 @@ import { rooms, venues } from "@/db/schema";
 import { action, UserError } from "@/lib/action";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
-import { createId } from "@/lib/id";
+import { nextId } from "@/lib/next-id";
 import { requireAllVenues, requireVenue } from "@/lib/permissions";
 
 async function roomVenueId(roomId: string) {
@@ -32,7 +32,7 @@ export const createVenue = action(atomic(async (input: {
       rosterDay: z.string().nullable().optional(),
     })
     .parse(input);
-  const id = createId("ven");
+  const id = await nextId("venues");
   await db.insert(venues).values({
     id,
     name: data.name,
@@ -66,7 +66,7 @@ export const createRoom = action(atomic(async (input: {
       capacity: z.number().optional(),
     })
     .parse(input);
-  const id = createId("room");
+  const id = await nextId("rooms");
   await db.insert(rooms).values({
     id,
     venueId: data.venueId,

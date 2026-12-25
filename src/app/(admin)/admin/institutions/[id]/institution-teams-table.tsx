@@ -11,7 +11,6 @@ export type InstitutionTeamRow = {
   division: string;
   divisionSort: number;
   divisionChipColor: string | null;
-  identifier: string;
   record: string;
   status: string;
 };

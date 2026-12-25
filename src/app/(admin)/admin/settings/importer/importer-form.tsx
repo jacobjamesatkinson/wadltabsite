@@ -6,14 +6,42 @@ import { useRouter } from "next/navigation";
 import { importCsvPaste, type ImportResult } from "@/app/actions/import";
 import { unwrap } from "@/lib/action";
 import { IMPORT_SPECS, parseCsv, type ImportKind } from "@/lib/csv/parse";
+import { LogoImporter, type LogoInstitution } from "./logo-importer";
 
 const KINDS = Object.keys(IMPORT_SPECS) as ImportKind[];
 
-export function ImporterForm() {
+export function ImporterForm({ institutions }: { institutions: LogoInstitution[] }) {
+  const [kind, setKind] = useState<ImportKind | "logos">("institutions");
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <label htmlFor="import-kind" className="block">
+          Import type
+        </label>
+        <Select
+          id="import-kind"
+          className="w-full max-w-md"
+          value={kind}
+          onChange={setKind}
+          options={[
+            ...KINDS.map((k) => ({ value: k, label: IMPORT_SPECS[k].label })),
+            { value: "logos" as const, label: "Institution logos" },
+          ]}
+        />
+      </div>
+      {kind === "logos" ? (
+        <LogoImporter institutions={institutions} />
+      ) : (
+        <CsvImporter key={kind} kind={kind} />
+      )}
+    </div>
+  );
+}
+
+function CsvImporter({ kind }: { kind: ImportKind }) {
   const { message } = App.useApp();
   const router = useRouter();
-  const [kind, setKind] = useState<ImportKind>("institutions");
-  const [csv, setCsv] = useState<string>(IMPORT_SPECS.institutions.example);
+  const [csv, setCsv] = useState<string>(IMPORT_SPECS[kind].example);
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<ImportResult | null>(null);
 
@@ -38,23 +66,6 @@ export function ImporterForm() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <label htmlFor="import-kind" className="block">
-          Import type
-        </label>
-        <Select
-          id="import-kind"
-          className="w-full max-w-md"
-          value={kind}
-          onChange={(next) => {
-            setKind(next);
-            setCsv(IMPORT_SPECS[next].example);
-            setResult(null);
-          }}
-          options={KINDS.map((k) => ({ value: k, label: IMPORT_SPECS[k].label }))}
-        />
-      </div>
-
       <Alert type="info" title="Expected columns" description={spec.columns} />
 
       <div className="space-y-2">

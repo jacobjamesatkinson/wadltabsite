@@ -11,6 +11,7 @@ import {
   venues,
 } from "@/db/schema";
 import { PageHeader } from "@/components/page-header";
+import { isJudge, ROLE_LABELS, toRole } from "@/lib/adjudicators/roles";
 import { requireAuth } from "@/lib/auth/session";
 import { StaticTable } from "@/components/static-table";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
@@ -28,6 +29,7 @@ export default async function AdjudicatorTodayPage() {
         .where(eq(adjudicatorAssignments.adjudicatorId, profile.id))
     : [];
   const debateIds = assignments.map((a) => a.debateId);
+  const roleIn = new Map(assignments.map((a) => [a.debateId, toRole(a.role)]));
   const debateRows =
     debateIds.length > 0
       ? await db.query.debates.findMany({
@@ -80,6 +82,7 @@ export default async function AdjudicatorTodayPage() {
           { title: "Venue" },
           { title: "Time" },
           { title: "Room" },
+          { title: "Role" },
           { title: "Affirmative" },
           { title: "Negative" },
           { title: "Ballot" },
@@ -102,12 +105,15 @@ export default async function AdjudicatorTodayPage() {
               venueName ?? "—",
               slot ? formatTimeslotTime(slot.startsAt) : "—",
               room?.identifier ?? "—",
+              ROLE_LABELS[roleIn.get(d.id)!],
               d.affirmativeTeamName ?? "—",
               d.negativeTeamName ?? "—",
               confirmed ? (
                 <Tag color="success">Confirmed</Tag>
               ) : submitted ? (
                 <Tag color="warning">Awaiting confirmation</Tag>
+              ) : !isJudge(roleIn.get(d.id)!) ? (
+                <span className="text-muted-foreground">The chair enters it</span>
               ) : (
                 <LinkButton size="small" href={`/adjudicator/ballots/${d.id}`}>
                   Enter ballot

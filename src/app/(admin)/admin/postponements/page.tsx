@@ -51,10 +51,10 @@ export default async function AdminPostponementsPage() {
                 {r.affirmative ?? "—"} v {r.negative ?? "—"}
               </p>
               <Link
-                href={`/admin/rounds/${r.roundId}/matchups`}
+                href={`/admin/rounds/${r.roundId}/draw`}
                 className="text-xs underline underline-offset-2"
               >
-                {r.roundName} matchups
+                {r.roundName} draw
               </Link>
             </div>,
             <div key="by">

@@ -39,9 +39,9 @@ export function TeamDebates({ debates }: { debates: TeamDebateRow[] }) {
         rows={debates.map((d) => ({
           key: d.id,
           cells: [
-            <span key="round" className="font-medium">
+            <Link key="round" href={`/admin/debates/${d.id}`} aria-label={`${d.round} debate`}>
               {d.round}
-            </span>,
+            </Link>,
             d.date,
             d.room ?? muted("—"),
             d.side,
@@ -64,7 +64,7 @@ export function TeamDebates({ debates }: { debates: TeamDebateRow[] }) {
               ? d.adjudicators.map((a, i) => (
                   <span key={a.id}>
                     <Link
-                      href={`/admin/adjudicators?name=${encodeURIComponent(a.name)}`}
+                      href={`/admin/adjudicators/${a.id}`}
                       className="plain-link"
                     >
                       {a.name}

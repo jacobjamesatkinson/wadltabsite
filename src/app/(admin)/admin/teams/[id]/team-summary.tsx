@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { DivisionChip } from "@/components/division-chip";
+import { dash, DetailCard, EmailLink, Field, none, Row } from "@/components/record";
 import { StatusTag } from "@/components/status-tag";
-import { cn } from "@/lib/utils";
 
 export type TeamSummaryData = {
   displayName: string;
-  identifier: string;
+  id: string;
   status: string;
-  institution: { id: string; name: string; shortName: string } | null;
+  institution: { id: string; name: string; shortName: string; logoUrl: string | null } | null;
   venue: string | null;
   division: string;
   divisionChipColor: string | null;
@@ -26,53 +27,6 @@ export type TeamSummaryData = {
   };
 };
 
-function Field({
-  label,
-  title,
-  strong,
-  children,
-}: {
-  label: string;
-  /** Longer explanation of a short label, shown on hover. */
-  title?: string;
-  strong?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className={cn(
-        "flex min-w-0 flex-col items-start gap-1 leading-[normal]",
-        strong ? "whitespace-nowrap" : "flex-1"
-      )}>
-      <dt className="text-xs text-muted-foreground" title={title}>
-        {label}
-      </dt>
-      <dd className={cn("m-0 max-w-full text-sm", strong && "font-medium")}>
-        {children}
-      </dd>
-    </div>
-  );
-}
-
-function Row({ line, children }: { line?: boolean; children: ReactNode }) {
-  return (
-    <dl className={cn("m-0 flex w-full items-start gap-4 py-2.5", line && "border-b")}>
-      {children}
-    </dl>
-  );
-}
-
-function DetailCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-1 rounded-lg bg-white p-4">
-      <h2 className="text-[15px] leading-[normal] font-semibold">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-const none = <span className="text-muted-foreground">Not provided</span>;
-const dash = <span className="text-muted-foreground">—</span>;
-
 /** Header card and the Record, Coordinator and Notes cards. */
 export function TeamSummary({ data, actions }: { data: TeamSummaryData; actions?: ReactNode }) {
   const { record, institution } = data;
@@ -82,13 +36,23 @@ export function TeamSummary({ data, actions }: { data: TeamSummaryData; actions?
     <div className="flex flex-col gap-3">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-white p-4">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
-          {/* No crest is stored for schools, so the short name stands in for it. */}
-          <span
-            aria-hidden
-            className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-foreground text-[11px] font-semibold text-white"
-          >
-            {(institution?.shortName ?? data.displayName).slice(0, 5)}
-          </span>
+          {institution?.logoUrl ? (
+            <Image
+              src={institution.logoUrl}
+              alt=""
+              width={48}
+              height={48}
+              unoptimized
+              className="size-12 shrink-0 object-contain"
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-foreground text-[11px] font-semibold text-white"
+            >
+              {(institution?.shortName ?? data.displayName).slice(0, 5)}
+            </span>
+          )}
           <div className="flex min-w-0 flex-col items-start gap-1">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl leading-7 font-bold">{data.displayName}</h1>
@@ -111,7 +75,7 @@ export function TeamSummary({ data, actions }: { data: TeamSummaryData; actions?
           <span aria-hidden className="hidden h-9 w-px bg-border sm:block" />
           <dl className="m-0 flex flex-wrap items-start gap-x-10 gap-y-2 sm:pl-3">
             <Field label="Team ID" strong>
-              {data.identifier}
+              {data.id}
             </Field>
             <Field label="Venue" strong>
               {data.venue ?? dash}
@@ -164,13 +128,7 @@ export function TeamSummary({ data, actions }: { data: TeamSummaryData; actions?
           <Row>
             <Field label="Email">
               {coordinator ? (
-                <a
-                  href={`mailto:${coordinator.email}`}
-                  title={coordinator.email}
-                  className="block max-w-full truncate rounded-xl bg-link-tint px-2 py-0.5 text-[13px] text-link! no-underline! hover:underline!"
-                >
-                  {coordinator.email}
-                </a>
+                <EmailLink email={coordinator.email} />
               ) : (
                 none
               )}

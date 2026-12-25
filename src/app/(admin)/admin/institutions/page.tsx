@@ -1,14 +1,16 @@
 import { db } from "@/db";
 import { PageHeader } from "@/components/page-header";
+import { loadLogoUrls } from "@/lib/institution-logos";
 import { InstitutionForm } from "./institution-form";
 import { InstitutionsTable } from "./institutions-table";
 
 export default async function InstitutionsPage() {
-  const [institutions, teams, memberships, roles] = await Promise.all([
+  const [institutions, teams, memberships, roles, logos] = await Promise.all([
     db.query.institutions.findMany(),
     db.query.teams.findMany(),
     db.query.institutionMemberships.findMany(),
     db.query.userRoles.findMany(),
+    loadLogoUrls(),
   ]);
 
   const teamCount = new Map<string, number>();
@@ -47,6 +49,7 @@ export default async function InstitutionsPage() {
           name: inst.name,
           shortName: inst.shortName,
           status: inst.status,
+          logoUrl: logos.get(inst.id) ?? null,
           teams: teamCount.get(inst.id) ?? 0,
           coordinators: coordCount.get(inst.id) ?? 0,
         }))}

@@ -14,6 +14,7 @@ export type InstitutionRow = {
   name: string;
   shortName: string;
   status: string;
+  logoUrl: string | null;
   teams: number;
   coordinators: number;
 };

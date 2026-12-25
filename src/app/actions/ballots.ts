@@ -12,10 +12,12 @@ import {
   speakers,
 } from "@/db/schema";
 import { action, UserError } from "@/lib/action";
+import { isJudge } from "@/lib/adjudicators/roles";
 import { writeAudit } from "@/lib/audit";
 import { getAuthContext } from "@/lib/auth/session";
 import { toHundredths, validateBallot } from "@/lib/ballots/validate";
 import { createId } from "@/lib/id";
+import { nextId } from "@/lib/next-id";
 import { canReviewBallots, hasPermission } from "@/lib/permissions";
 import { recomputeTeamStats } from "@/lib/results/recompute";
 
@@ -52,6 +54,7 @@ function revalidateResults(roundId: string) {
   ]) {
     revalidatePath(p);
   }
+  revalidatePath("/admin/debates/[id]", "page");
 }
 
 async function loadDebateContext(debateId: string) {
@@ -69,7 +72,7 @@ async function loadDebateContext(debateId: string) {
   return { debate, round, config: normalizeCompetitionConfig(competition.config) };
 }
 
-/** Same gate as ballot entry: reviewers for any debate; adjudicators only when allocated. */
+/** Same gate as ballot entry: reviewers for any debate; adjudicators only as chair or panellist. */
 async function assertCanEnterBallot(
   ctx: NonNullable<Awaited<ReturnType<typeof getAuthContext>>>,
   debate: { id: string; venueId: string | null }
@@ -87,6 +90,9 @@ async function assertCanEnterBallot(
       })
     : null;
   if (!assignment) throw new UserError("You are not allocated to this debate");
+  if (!isJudge(assignment.role)) {
+    throw new UserError("Only the chair and panellists can enter a ballot");
+  }
   return { canReview: false as const };
 }
 
@@ -119,6 +125,17 @@ export const submitBallot = action(atomic(async (input: SubmitBallotInput) => {
     throw new UserError(first ?? "Ballot is invalid");
   }
 
+  const debaters = await db.query.speakers.findMany({
+    where: (t, { inArray }) => inArray(t.teamId, [debate.affirmativeTeamId!, debate.negativeTeamId!]),
+  });
+  const teamBySpeaker = new Map(debaters.map((d) => [d.id, d.teamId]));
+  if (
+    data.affirmative.some((s) => teamBySpeaker.get(s.speakerId!) !== debate.affirmativeTeamId) ||
+    data.negative.some((s) => teamBySpeaker.get(s.speakerId!) !== debate.negativeTeamId)
+  ) {
+    throw new UserError("A chosen speaker is not on that team");
+  }
+
   const existing = await db.select().from(ballots).where(eq(ballots.debateId, debate.id));
   if (existing.some((b) => b.status === "accepted" && !b.discarded) && !canReview) {
     throw new UserError("A confirmed ballot already exists for this debate");
@@ -136,7 +153,7 @@ export const submitBallot = action(atomic(async (input: SubmitBallotInput) => {
     where: (t, { eq: e }) => e(t.userId, ctx.userId),
   });
 
-  const id = createId("bal");
+  const id = await nextId("ballots");
   await db.insert(ballots).values({
     id,
     debateId: debate.id,
@@ -292,7 +309,7 @@ export const addSpeakerFromBallot = action(atomic(async (input: {
   const trimmed = input.name.trim();
   if (!trimmed) throw new UserError("Speaker name required");
 
-  const id = createId("spk");
+  const id = await nextId("speakers");
   await db.insert(speakers).values({ id, teamId: team.id, name: trimmed });
   await writeAudit({
     actorId: ctx.userId,

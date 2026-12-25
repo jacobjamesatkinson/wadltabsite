@@ -17,6 +17,7 @@ import {
   user,
   venues,
 } from "@/db/schema";
+import { panelNames } from "@/lib/adjudicators/roles";
 import { formatTeamDisplayName } from "@/lib/teams/display-name";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
 import { formatDisplayDate, formatLocalDate, venueDebateDate } from "@/lib/roster/dates";
@@ -123,10 +124,10 @@ export async function loadTeamPortalDraw(teamId: string): Promise<TeamPortalDraw
   const adjName = new Map(
     profiles.map((p) => [p.id, userName.get(p.userId) ?? p.id])
   );
-  const adjsByDebate = new Map<string, string[]>();
+  const adjsByDebate = new Map<string, Array<{ name: string; role: string }>>();
   for (const a of assignments) {
     const list = adjsByDebate.get(a.debateId) ?? [];
-    list.push(adjName.get(a.adjudicatorId) ?? a.adjudicatorId);
+    list.push({ name: adjName.get(a.adjudicatorId) ?? a.adjudicatorId, role: a.role });
     adjsByDebate.set(a.debateId, list);
   }
 
@@ -159,7 +160,7 @@ export async function loadTeamPortalDraw(teamId: string): Promise<TeamPortalDraw
         room: room?.identifier ?? "—",
         side,
         opponent,
-        adjudicators: (adjsByDebate.get(d.id) ?? []).join(", ") || "—",
+        adjudicators: panelNames(adjsByDebate.get(d.id) ?? [], { judgesOnly: true }) || "—",
       };
     })
     .sort(
