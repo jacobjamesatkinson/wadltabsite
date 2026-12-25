@@ -37,6 +37,44 @@ export function buildTeamIdentifier(
   return teamName.toUpperCase().replace(/\s+/g, "-");
 }
 
+/**
+ * Words a team can be found by: the shown name, the full institution name, and the
+ * short name, each with the team number. "PMOD 5" and "Perth Modern 5" both match.
+ */
+export function teamSearchText(
+  display: string,
+  team?: TeamNameParts | null,
+  institution?: InstitutionNameParts | null
+): string {
+  const parts = [display];
+  if (institution?.name) parts.push(institution.name);
+  if (institution?.shortName) parts.push(institution.shortName);
+  const number = team?.name.trim();
+  if (institution && number) {
+    if (institution.name) parts.push(`${institution.name} ${number}`);
+    if (institution.shortName) parts.push(`${institution.shortName} ${number}`);
+  } else if (number) {
+    parts.push(number);
+  }
+  return parts.filter(Boolean).join(" ");
+}
+
+/**
+ * True when every word of the query appears in the team's search text.
+ * A number must match a whole team number, so "5" does not match "15".
+ * Other words may match part of a name, so "Modern" finds Perth Modern School.
+ */
+export function matchesTeamSearch(searchText: string, query: string): boolean {
+  const hay = searchText.toLowerCase().replace(/\s+/g, " ").trim();
+  const q = query.toLowerCase().replace(/\s+/g, " ").trim();
+  if (!q) return true;
+  if (hay.includes(q)) return true;
+  const words = hay.split(" ");
+  return q.split(" ").every((part) =>
+    /^\d+$/.test(part) ? words.includes(part) : hay.includes(part)
+  );
+}
+
 /** Natural order: "CCGS 2" before "CCGS 10". */
 export function compareTeamNames(a: string, b: string): number {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });

@@ -1,16 +1,24 @@
 "use client";
 
-import { CloseOutlined, SearchOutlined } from "@ant-design/icons";
+import {
+  ClockCircleOutlined,
+  CloseOutlined,
+  EnvironmentOutlined,
+  SearchOutlined,
+  TrophyOutlined,
+} from "@ant-design/icons";
 import { Button, Collapse, Drawer, Input, Segmented, Select } from "antd";
 import * as React from "react";
+import { DivisionChip } from "@/components/division-chip";
 import { PersonAvatar } from "@/components/person-avatar";
+import { TeamWithLogo } from "@/components/team-with-logo";
 import type {
   AllocationAdjudicator,
   AllocationCell,
   AllocationData,
   AllocationVenue,
 } from "@/lib/adjudicators/load";
-import { ADJ_ROLES, ROLE_LABELS, type AdjRole, panelNames } from "@/lib/adjudicators/roles";
+import { ADJ_ROLES, ROLE_LABELS, type AdjRole } from "@/lib/adjudicators/roles";
 import {
   checkChanges,
   compareFit,
@@ -18,6 +26,8 @@ import {
   findIssues,
   fitFor,
   placeAdjudicator,
+  roomRankOf,
+  roomRanks,
   timeOf,
   type Fit,
   type PanelChange,
@@ -32,7 +42,7 @@ export type DrawerTarget = {
   replace?: string;
 };
 
-type Available = Fit & { reason: string; changes: PanelChange[] };
+type Available = Fit & { changes: PanelChange[] };
 type Other = {
   adj: AllocationAdjudicator;
   reason: string;
@@ -41,7 +51,6 @@ type Other = {
   outcome: string | null;
 };
 
-const list = new Intl.ListFormat("en-AU", { type: "conjunction" });
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function AdjudicatorDrawer({
@@ -104,7 +113,7 @@ export function AdjudicatorDrawer({
       );
       if (issues.length === 0) {
         const fit = fitFor(adj, venue, ids);
-        available.push({ ...fit, reason: fitReason(fit, data, venue), changes });
+        available.push({ ...fit, changes });
         continue;
       }
       const { error, warnings } = checkChanges(data, changes);
@@ -163,13 +172,32 @@ export function AdjudicatorDrawer({
       title={
         single ? (
           <span className="block min-w-0">
-            <span className="block text-lg leading-6 font-bold">
-              Room {single.roomLabel}, {timeOf(data, single.timeslotId)}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xl leading-7 font-bold">
+              <TeamWithLogo
+                logo={single.affirmativeLogo}
+                reserve={Boolean(single.affirmativeLogo || single.negativeLogo)}
+              >
+                {single.affirmative ?? "No team"}
+              </TeamWithLogo>
+              <span className="font-normal text-muted-foreground">v</span>
+              <TeamWithLogo
+                logo={single.negativeLogo}
+                reserve={Boolean(single.affirmativeLogo || single.negativeLogo)}
+              >
+                {single.negative ?? "No team"}
+              </TeamWithLogo>
             </span>
-            <span className="block text-sm font-normal">
-              {single.affirmative ?? "No team"} v {single.negative ?? "No team"}
+            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-normal text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <EnvironmentOutlined aria-hidden />
+                Room {single.roomLabel}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <ClockCircleOutlined aria-hidden />
+                {timeOf(data, single.timeslotId)}
+              </span>
             </span>
-            <DebateDetails cell={single} />
+            <DebateDetails cell={single} roomRank={roomRankOf(single, roomRanks(venue.cells))} />
           </span>
         ) : (
           <span className="text-lg font-bold">{cells.length} debates</span>
@@ -181,9 +209,9 @@ export function AdjudicatorDrawer({
         body: { padding: 0 },
       }}
     >
-      <Section title={single ? "On this panel" : "Changing"}>
-        {single ? (
-          single.seats.length === 0 ? (
+      {single ? (
+        <Section title="On this panel">
+          {single.seats.length === 0 ? (
             <p className="m-0 text-sm text-muted-foreground">Nobody yet</p>
           ) : (
             <ul className="m-0 list-none space-y-1.5 p-0">
@@ -213,28 +241,14 @@ export function AdjudicatorDrawer({
                 );
               })}
             </ul>
-          )
-        ) : (
-          <ul className="m-0 list-none space-y-1 p-0 text-sm">
-            {cells.map((c) => (
-              <li key={c.debateId}>
-                <span className="font-medium">
-                  {timeOf(data, c.timeslotId)}, room {c.roomLabel}
-                </span>
-                <span className="block text-[13px] text-muted-foreground">
-                  {c.affirmative ?? "No team"} v {c.negative ?? "No team"}
-                  {c.seats.length > 0 ? `, now ${panelNames(c.seats)}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+          )}
+        </Section>
+      ) : null}
 
       <Section
         title={
           replaced
-            ? `Replace ${replaced.name}`
+            ? "Modify panel"
             : `${single ? "Add" : "Choose"} a ${ROLE_LABELS[role].toLowerCase()}`
         }
       >
@@ -262,13 +276,9 @@ export function AdjudicatorDrawer({
           <h3 className="m-0 flex justify-between text-sm font-semibold">
             {single
               ? `Available at ${timeOf(data, single.timeslotId)}`
-              : `Available for all ${cells.length}`}{" "}
-            ({available.length})
+              : `Available for all ${cells.length}`}
             <span className="text-xs font-normal text-muted-foreground">Rating</span>
           </h3>
-          <p className="m-0 text-xs text-muted-foreground">
-            Best fit first: already here that day, then highest rated.
-          </p>
         </div>
         {available.length === 0 ? (
           <p className="m-0 px-2 py-3 text-sm text-muted-foreground">
@@ -280,7 +290,6 @@ export function AdjudicatorDrawer({
             key={item.adj.id}
             adj={item.adj}
             position={i + 1}
-            reason={item.reason}
             onPick={() => onApply(item.changes)}
           />
         ))}
@@ -315,40 +324,23 @@ export function AdjudicatorDrawer({
   );
 }
 
-/** "Also here at 6:15 pm. 2 debates elsewhere this round". */
-function fitReason(fit: Fit, data: AllocationData, venue: AllocationVenue): string {
-  const times = (ids: string[]) =>
-    list.format(
-      data.timeslots.filter((t) => ids.includes(t.id)).map((t) => timeOf(data, t.id))
-    );
-  const venueSlots = new Set(venue.cells.map((c) => c.timeslotId).filter(Boolean)).size;
-  const parts: string[] = [];
-  if (fit.here.length > 0) {
-    parts.push(`Also here at ${times(fit.here.map((p) => p.timeslotId))}`);
-  } else {
-    const free =
-      fit.openSlots.length === venueSlots ? "all night" : `at ${times(fit.openSlots)} only`;
-    parts.push(
-      fit.adj.answeredVenueIds.includes(venue.id)
-        ? `Said they're free ${free}`
-        : `No reply yet, assumed free ${free}`
-    );
-  }
-  const elsewhere = fit.adj.placements.filter((p) => p.venueId !== venue.id).length;
-  if (elsewhere > 0) {
-    parts.push(`${elsewhere} debate${elsewhere === 1 ? "" : "s"} on other days this round`);
-  }
-  return parts.join(". ");
-}
-
-function DebateDetails({ cell }: { cell: AllocationCell }) {
-  const details = [
-    cell.division,
-    cell.strength === null ? "no team scores yet" : `team average ${cell.strength.toFixed(1)}`,
-  ].filter(Boolean);
+function DebateDetails({ cell, roomRank }: { cell: AllocationCell; roomRank: number | null }) {
+  if (!cell.division && roomRank == null) return null;
   return (
-    <span className="block text-[13px] font-normal text-muted-foreground">
-      {capital(details.join(", "))}
+    <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-normal">
+      {cell.division ? (
+        <DivisionChip
+          name={cell.division}
+          color={cell.divisionChipColor}
+          className="px-2! py-0.5! text-sm! leading-5!"
+        />
+      ) : null}
+      {roomRank == null ? null : (
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+          <TrophyOutlined aria-hidden />
+          Room rk {roomRank}
+        </span>
+      )}
     </span>
   );
 }
@@ -371,7 +363,7 @@ function PersonRow({
 }: {
   adj: AllocationAdjudicator;
   position?: number;
-  reason: string;
+  reason?: string;
   outcome?: string;
   /** Missing when they cannot be picked. */
   onPick?: () => void;
@@ -394,7 +386,9 @@ function PersonRow({
       <PersonAvatar name={adj.name} photoUrl={adj.photoUrl} size={32} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm leading-5 font-semibold">{adj.name}</span>
-        <span className="block text-xs leading-4 text-muted-foreground">{reason}</span>
+        {reason ? (
+          <span className="block text-xs leading-4 text-muted-foreground">{reason}</span>
+        ) : null}
       </span>
       {outcome ? (
         <span className={cn("shrink-0 text-xs font-medium", !onPick && "text-muted-foreground")}>

@@ -8,6 +8,7 @@ import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-adv
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { BallotReviewActions } from "@/app/(admin)/admin/results/ballot-review-actions";
+import { ByeChip } from "@/components/bye-chip";
 import { ByeComment } from "@/components/bye-comment";
 import { StatusTag } from "@/components/status-tag";
 import { cn } from "@/lib/utils";
@@ -127,7 +128,7 @@ export function ResultsDataTable({ data }: { data: ResultsRow[] }) {
               row.original.winnerSide === "aff" && "text-muted-foreground"
             )}
           >
-            {row.original.negative}
+            {row.original.status === "bye" ? <ByeChip /> : row.original.negative}
           </span>
         ),
         meta: { label: "Neg", variant: "text" },

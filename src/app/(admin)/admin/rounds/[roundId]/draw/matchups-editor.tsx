@@ -23,6 +23,7 @@ import {
   swapSides,
   unplaceTeam,
 } from "@/app/actions/draws";
+import { ByeChip } from "@/components/bye-chip";
 import { ByeComment } from "@/components/bye-comment";
 import { DivisionChip } from "@/components/division-chip";
 import { unwrap } from "@/lib/action";
@@ -422,7 +423,9 @@ export function MatchupsEditor({
                         onRemove={() => run(() => removeBye(b.id), "Bye removed")}
                       />
                       <span />
-                      <span className="px-2 text-sm text-muted-foreground">Bye</span>
+                      <span className="px-2">
+                        <ByeChip />
+                      </span>
                       <span />
                       <span className="text-xs">
                         <ByeComment team={b.team.name} round={view.round.name} />

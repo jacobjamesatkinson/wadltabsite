@@ -11,6 +11,13 @@ import { getAuthContext } from "@/lib/auth/session";
 import { nextId } from "@/lib/next-id";
 import { requireAllVenues, requireVenue } from "@/lib/permissions";
 
+const venueMapUrl = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => value || null)
+  .refine((value) => value == null || /^https?:\/\//i.test(value), "Enter a link starting with http:// or https://");
+
 async function roomVenueId(roomId: string) {
   const room = await db.query.rooms.findFirst({ where: (t, { eq: e }) => e(t.id, roomId) });
   if (!room) throw new UserError("NOT_FOUND");
@@ -20,6 +27,7 @@ async function roomVenueId(roomId: string) {
 export const createVenue = action(atomic(async (input: {
   name: string;
   address?: string;
+  mapUrl?: string;
   rosterDay?: string | null;
 }) => {
   const ctx = await getAuthContext();
@@ -29,6 +37,7 @@ export const createVenue = action(atomic(async (input: {
     .object({
       name: z.string().min(1, "Enter a name"),
       address: z.string().optional(),
+      mapUrl: venueMapUrl,
       rosterDay: z.string().nullable().optional(),
     })
     .parse(input);
@@ -37,6 +46,7 @@ export const createVenue = action(atomic(async (input: {
     id,
     name: data.name,
     address: data.address,
+    mapUrl: data.mapUrl,
     rosterDay: data.rosterDay || null,
   });
   await writeAudit({
@@ -90,6 +100,7 @@ export const updateVenue = action(atomic(async (
   input: {
     name: string;
     address?: string;
+    mapUrl?: string;
     status?: string;
     rosterDay?: string | null;
   }
@@ -101,6 +112,7 @@ export const updateVenue = action(atomic(async (
     .object({
       name: z.string().min(1, "Enter a name"),
       address: z.string().optional(),
+      mapUrl: venueMapUrl,
       status: z.string().optional(),
       rosterDay: z.string().nullable().optional(),
     })
@@ -110,6 +122,7 @@ export const updateVenue = action(atomic(async (
     .set({
       name: data.name,
       address: data.address,
+      mapUrl: data.mapUrl,
       rosterDay: data.rosterDay === undefined ? undefined : data.rosterDay || null,
       status: data.status ?? "active",
       updatedAt: new Date(),

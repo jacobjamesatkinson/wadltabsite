@@ -20,6 +20,8 @@ export interface DataTableColumnMeta {
   range?: [number, number];
   unit?: string;
   icon?: React.ComponentType<React.ComponentProps<"svg">>;
+  /** Fixed column width in pixels. Other columns share the leftover space. */
+  width?: number;
 }
 
 export interface DataTableQueryKeys {

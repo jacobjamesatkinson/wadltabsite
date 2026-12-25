@@ -8,7 +8,7 @@ import {
   TableOutlined,
   UndoOutlined,
 } from "@ant-design/icons";
-import { App, Button, Checkbox, Progress, Segmented } from "antd";
+import { App, Button, Checkbox, Segmented } from "antd";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -26,6 +26,8 @@ import {
   placeAdjudicator,
   removeSeats,
   roomNotes,
+  roomRankOf,
+  roomRanks,
   swapPanels,
   swapSeats,
   timeOf,
@@ -90,6 +92,7 @@ export function AllocationGrid({
       ),
     [data, adjudicators]
   );
+  const ranks = React.useMemo(() => roomRanks(venue.cells), [venue.cells]);
   const hasProblem = (cell: AllocationCell) => notes.get(cell.debateId)!.problems.length > 0;
 
   const done = venue.cells.filter((c) => isAllocated(c, data.panelSize)).length;
@@ -239,6 +242,7 @@ export function AllocationGrid({
       key={cell.debateId}
       cell={cell}
       notes={notes.get(cell.debateId)!}
+      roomRank={roomRankOf(cell, ranks)}
       time={timeOf(data, cell.timeslotId)}
       actions={actions}
     />
@@ -293,18 +297,6 @@ export function AllocationGrid({
             {venue.day ? <span className="text-muted-foreground">{venue.day}</span> : null}
             <StatusTag status={statusLabel} />
           </div>
-          <div className="mt-1 flex items-center gap-3">
-            <Progress
-              percent={total === 0 ? 0 : Math.round((done / total) * 100)}
-              showInfo={false}
-              size="small"
-              className="m-0! w-40!"
-              aria-label="Debates allocated"
-            />
-            <span className="text-sm">
-              {done} of {total} debates allocated
-            </span>
-          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -344,16 +336,7 @@ export function AllocationGrid({
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="m-0 text-[13px] text-muted-foreground">
-          <span className="pointer-coarse:hidden">
-            Drag someone onto another person to swap them. Tick debates, or shift-click a block, to
-            change several at once.
-          </span>
-          <span className="hidden pointer-coarse:inline">
-            Tap someone to replace or swap them. Tick debates to change several at once.
-          </span>
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2">
         <div className="flex flex-wrap items-center gap-4">
           {problemCount > 0 ? (
             <Checkbox checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)}>

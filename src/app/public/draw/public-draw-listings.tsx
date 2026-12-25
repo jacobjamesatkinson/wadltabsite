@@ -4,7 +4,12 @@ import { EmptyNote } from "@/components/empty-note";
 import * as React from "react";
 import { Card, Segmented, Tabs } from "antd";
 import { RoundNav } from "@/components/round-nav";
-import { PublicDrawDivisionTable } from "./public-draw-division-table";
+import {
+  defaultDrawPrefs,
+  writeDrawPrefs,
+  type DrawPrefs,
+} from "@/lib/draw-prefs";
+import { PublicDrawDivisionTable, type DivisionTableState } from "./public-draw-division-table";
 import { PublicDrawVenueView, useVenueDraw } from "./public-draw-venue-view";
 import type { PublicDrawRow, RoundMenuItem } from "./types";
 
@@ -20,12 +25,25 @@ function roundHref(basePath: string, roundId: string) {
   return `${basePath}${sep}round=${roundId}`;
 }
 
+function divisionState(prefs: DrawPrefs): DivisionTableState {
+  return {
+    venues: prefs.divisionVenues,
+    dates: prefs.divisionDates,
+    timeslots: prefs.divisionTimeslots,
+    institutions: prefs.divisionInstitutions,
+    search: prefs.divisionSearch,
+    sorting: prefs.divisionSorting,
+    hidden: prefs.divisionHidden,
+  };
+}
+
 export function PublicDrawListings({
   rows,
   roundMenus,
   currentRound,
   roundBasePath = "/",
   lockedInstitutions,
+  prefs: saved = defaultDrawPrefs,
 }: {
   rows: PublicDrawRow[];
   roundMenus: RoundMenuItem[];
@@ -37,6 +55,8 @@ export function PublicDrawListings({
   roundBasePath?: string | null;
   /** Only show debates involving these institutions; hides the institution filter. */
   lockedInstitutions?: string[];
+  /** Filters, sorts and view choices saved from last time. */
+  prefs?: DrawPrefs;
 }) {
   const scopedRows = React.useMemo(
     () => filterByInstitutions(rows, lockedInstitutions),
@@ -48,10 +68,19 @@ export function PublicDrawListings({
     return roundMenus.filter((r) => ids.has(r.id));
   }, [roundMenus, scopedRows]);
 
-  const [view, setView] = React.useState<"division" | "venue">("venue");
-  const [divisionId, setDivisionId] = React.useState<string | null>(null);
-  const [venueName, setVenueName] = React.useState<string | null>(null);
+  const [prefs, setPrefs] = React.useState(saved);
   const [localRound, setLocalRound] = React.useState<string | undefined>(currentRound);
+  const skipSave = React.useRef(true);
+
+  React.useEffect(() => {
+    if (skipSave.current) {
+      skipSave.current = false;
+      return;
+    }
+    writeDrawPrefs(prefs);
+  }, [prefs]);
+
+  const patch = (next: Partial<DrawPrefs>) => setPrefs((current) => ({ ...current, ...next }));
 
   const requestedRound = roundBasePath == null ? (localRound ?? currentRound) : currentRound;
 
@@ -66,9 +95,16 @@ export function PublicDrawListings({
     [scopedRows, activeRound]
   );
 
-  const venueDraw = useVenueDraw(roundRows);
+  const venueDraw = useVenueDraw(roundRows, {
+    divisions: prefs.venueDivisions,
+    institutions: prefs.venueInstitutions,
+    teamQuery: prefs.teamQuery,
+    setDivisions: (venueDivisions) => patch({ venueDivisions }),
+    setInstitutions: (venueInstitutions) => patch({ venueInstitutions }),
+    setTeamQuery: (teamQuery) => patch({ teamQuery }),
+  });
   const activeVenue =
-    venueDraw.venues.find((v) => v.name === venueName) ?? venueDraw.venues[0];
+    venueDraw.venues.find((v) => v.name === prefs.venue) ?? venueDraw.venues[0];
 
   const divisionGroups = React.useMemo(() => {
     const map = new Map<
@@ -92,16 +128,25 @@ export function PublicDrawListings({
   }, [roundRows]);
 
   const activeDivisionId =
-    divisionId && divisionGroups.some((d) => d.id === divisionId)
-      ? divisionId
+    prefs.division && divisionGroups.some((d) => d.id === prefs.division)
+      ? prefs.division
       : (divisionGroups[0]?.id ?? null);
 
   const activeDivision = divisionGroups.find((d) => d.id === activeDivisionId);
   const divisionRows = activeDivision?.rows ?? [];
 
-  React.useEffect(() => {
-    setDivisionId(null);
-  }, [activeRound]);
+  const onDivisionState = React.useCallback((next: DivisionTableState) => {
+    setPrefs((current) => ({
+      ...current,
+      divisionVenues: next.venues,
+      divisionDates: next.dates,
+      divisionTimeslots: next.timeslots,
+      divisionInstitutions: next.institutions,
+      divisionSearch: next.search,
+      divisionSorting: next.sorting,
+      divisionHidden: next.hidden,
+    }));
+  }, []);
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
@@ -123,49 +168,35 @@ export function PublicDrawListings({
       <div className="min-w-0 space-y-4">
         <Card>
           <div className="space-y-3">
-            <div>
-              <h1 className="text-xl font-bold">
-                {activeRoundMeta?.name ?? "Draw"}
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                {lockedInstitutions?.length ? `${lockedInstitutions.join(", ")}: ` : ""}
-                {view === "venue"
-                  ? activeVenue
-                    ? `${activeVenue.name}, ${activeVenue.rows.length} debate${activeVenue.rows.length === 1 ? "" : "s"}`
-                    : "No matching debates"
-                  : activeDivision
-                    ? `${activeDivision.name}, ${activeDivision.rows.length} debate${activeDivision.rows.length === 1 ? "" : "s"}`
-                    : "Select a division to view its draw"}
-              </p>
-            </div>
+            <h1 className="text-xl font-bold">{activeRoundMeta?.name ?? "Draw"}</h1>
 
             <Segmented
               size="large"
               aria-label="Layout"
-              value={view}
-              onChange={setView}
+              value={prefs.view}
+              onChange={(view) => patch({ view: view as DrawPrefs["view"] })}
               options={[
                 { value: "venue", label: "By venue" },
                 { value: "division", label: "By division" },
               ]}
             />
           </div>
-          {view === "venue" && activeVenue ? (
+          {prefs.view === "venue" && activeVenue ? (
             <Tabs
               className="mt-5!"
               aria-label="Venue"
               activeKey={activeVenue.name}
-              onChange={setVenueName}
+              onChange={(venue) => patch({ venue })}
               items={venueDraw.venues.map(({ name }) => ({ key: name, label: name }))}
               styles={{ header: { marginBottom: 0 } }}
             />
           ) : null}
-          {view === "division" && divisionGroups.length > 0 ? (
+          {prefs.view === "division" && divisionGroups.length > 0 ? (
             <Tabs
               className="mt-5!"
               aria-label="Division"
               activeKey={activeDivisionId ?? undefined}
-              onChange={setDivisionId}
+              onChange={(division) => patch({ division })}
               items={divisionGroups.map((group) => ({ key: group.id, label: group.name }))}
               styles={{ header: { marginBottom: 0 } }}
             />
@@ -174,11 +205,14 @@ export function PublicDrawListings({
 
         {roundRows.length === 0 ? (
           <EmptyNote>No published debates for this round</EmptyNote>
-        ) : view === "venue" ? (
+        ) : prefs.view === "venue" ? (
           <PublicDrawVenueView
             draw={venueDraw}
             venue={activeVenue}
             hideInstitutionFilter={Boolean(lockedInstitutions?.length)}
+            sortKey={prefs.venueSort}
+            sortDesc={prefs.venueSortDesc}
+            onSort={(venueSort, venueSortDesc) => patch({ venueSort, venueSortDesc })}
           />
         ) : !activeDivision ? (
           <EmptyNote>No divisions in this round</EmptyNote>
@@ -186,7 +220,9 @@ export function PublicDrawListings({
           <PublicDrawDivisionTable
             rows={divisionRows}
             ariaLabel={`${activeDivision.name} draw`}
-            idPrefix={activeDivision.id}
+            state={divisionState(prefs)}
+            onState={onDivisionState}
+            hideInstitutionFilter={Boolean(lockedInstitutions?.length)}
           />
         )}
       </div>

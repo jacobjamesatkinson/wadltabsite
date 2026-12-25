@@ -74,6 +74,8 @@ type UseDataTableProps<TData extends RowData> = Omit<
   scroll?: boolean;
   shallow?: boolean;
   startTransition?: React.TransitionStartFunction;
+  /** Keep sort and filters in the page instead of the address bar. */
+  syncUrl?: boolean;
 } & (
     | {
         mode?: "server";
@@ -98,6 +100,7 @@ function useDataTable<TData extends RowData>({
   scroll = false,
   shallow: shallowProp = true,
   startTransition,
+  syncUrl = true,
   ...props
 }: UseDataTableProps<TData>) {
   const isServer = mode === "server";
@@ -147,8 +150,14 @@ function useDataTable<TData extends RowData>({
     [initialTableState, queryStateOptions],
   );
 
-  const [page, setPage] = useQueryState(pageKey, pageParser);
-  const [perPage, setPerPage] = useQueryState(perPageKey, perPageParser);
+  const [urlPage, setUrlPage] = useQueryState(pageKey, pageParser);
+  const [urlPerPage, setUrlPerPage] = useQueryState(perPageKey, perPageParser);
+  const [localPage, setLocalPage] = React.useState(1);
+  const [localPerPage, setLocalPerPage] = React.useState(
+    initialTableState?.pagination?.pageSize ?? DEFAULT_PAGE_SIZE,
+  );
+  const page = syncUrl ? urlPage : localPage;
+  const perPage = syncUrl ? urlPerPage : localPerPage;
 
   const pagination = React.useMemo<PaginationState>(
     () => ({ pageIndex: page - 1, pageSize: perPage }),
@@ -157,8 +166,13 @@ function useDataTable<TData extends RowData>({
 
   function onPaginationChange(updater: Updater<PaginationState>) {
     const next = functionalUpdate(updater, pagination);
-    void setPage(next.pageIndex + 1);
-    void setPerPage(next.pageSize);
+    if (syncUrl) {
+      void setUrlPage(next.pageIndex + 1);
+      void setUrlPerPage(next.pageSize);
+    } else {
+      setLocalPage(next.pageIndex + 1);
+      setLocalPerPage(next.pageSize);
+    }
   }
 
   const columnIndex = React.useMemo(() => {
@@ -198,10 +212,16 @@ function useDataTable<TData extends RowData>({
     [columnIndex, initialTableState, queryStateOptions],
   );
 
-  const [sorting, setSorting] = useQueryState(sortKey, sortingParser);
+  const [urlSorting, setUrlSorting] = useQueryState(sortKey, sortingParser);
+  const [localSorting, setLocalSorting] = React.useState<SortingState>(
+    initialTableState?.sorting ?? EMPTY_SORTING,
+  );
+  const sorting = syncUrl ? urlSorting : localSorting;
 
   function onSortingChange(updater: Updater<SortingState>) {
-    void setSorting(functionalUpdate(updater, sorting));
+    const next = functionalUpdate(updater, sorting);
+    if (syncUrl) void setUrlSorting(next);
+    else setLocalSorting(next);
   }
 
   const joinOperatorParser = React.useMemo(
@@ -212,13 +232,19 @@ function useDataTable<TData extends RowData>({
     [initialTableState, queryStateOptions],
   );
 
-  const [joinOperator, setJoinOperator] = useQueryState(
+  const [urlJoinOperator, setUrlJoinOperator] = useQueryState(
     joinOperatorKey,
     joinOperatorParser,
   );
+  const [localJoinOperator, setLocalJoinOperator] = React.useState<JoinOperator>(
+    initialTableState?.joinOperator ?? "and",
+  );
+  const joinOperator = syncUrl ? urlJoinOperator : localJoinOperator;
 
   function onJoinOperatorChange(updater: Updater<JoinOperator>) {
-    void setJoinOperator(functionalUpdate(updater, joinOperator));
+    const next = functionalUpdate(updater, joinOperator);
+    if (syncUrl) void setUrlJoinOperator(next);
+    else setLocalJoinOperator(next);
   }
 
   const filterParsers = React.useMemo(
@@ -275,8 +301,13 @@ function useDataTable<TData extends RowData>({
     },
   );
 
-  const columnFilters =
-    filtersDraft?.urlFiltersKey === urlFiltersKey
+  const [localFilters, setLocalFilters] = React.useState<ColumnFiltersState>(
+    () => columnIndex.normalizeColumnFilters(initialTableState?.columnFilters ?? []),
+  );
+
+  const columnFilters = !syncUrl
+    ? localFilters
+    : filtersDraft?.urlFiltersKey === urlFiltersKey
       ? filtersDraft.filters
       : urlFilters;
 
@@ -302,7 +333,7 @@ function useDataTable<TData extends RowData>({
       setFiltersDraft(
         (prev) => prev && { ...prev, urlFiltersKey: nextUrlFiltersKey },
       );
-      void setPage(1);
+      void setUrlPage(1);
       void setFilterParams(Object.fromEntries(params));
     },
     debounceMs,
@@ -310,6 +341,10 @@ function useDataTable<TData extends RowData>({
 
   function onColumnFiltersChange(updater: Updater<ColumnFiltersState>) {
     const filters = functionalUpdate(updater, columnFilters);
+    if (!syncUrl) {
+      setLocalFilters(columnIndex.normalizeColumnFilters(filters));
+      return;
+    }
     setFiltersDraft({ filters, urlFiltersKey });
     debouncedWriteFilters(filters, urlFiltersKey);
   }
@@ -347,6 +382,7 @@ function useDataTable<TData extends RowData>({
       pagination: state.pagination,
       sorting: state.sorting,
       rowSelection: state.rowSelection,
+      columnVisibility: state.columnVisibility,
     }),
   );
 

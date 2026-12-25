@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { atomic, db } from "@/db";
 import {
@@ -25,6 +25,7 @@ import {
   requirePermission,
   hasPermission,
 } from "@/lib/permissions";
+import { speakersClashOnBallot } from "@/lib/speakers/merge";
 import { buildTeamIdentifier } from "@/lib/teams/display-name";
 import {
   generateRawToken,
@@ -263,6 +264,83 @@ export const removeSpeaker = action(atomic(async (speakerId: string) => {
   revalidatePath("/admin/teams");
   revalidatePath(`/admin/teams/${team.id}`);
   revalidatePath("/coordinator/teams");
+}));
+
+/** Combine two speaker records on one team, keeping the chosen name. */
+export const mergeSpeakers = action(atomic(async (input: {
+  teamId: string;
+  speakerIds: [string, string];
+  name: string;
+}) => {
+  const ctx = await getAuthContext();
+  if (!ctx) throw new UserError("UNAUTHORIZED");
+
+  const team = await db.query.teams.findFirst({
+    where: (t, { eq: e }) => e(t.id, input.teamId),
+  });
+  if (!team) throw new UserError("NOT_FOUND");
+  assertTeamAccess(ctx, team.institutionId);
+
+  const name = input.name.trim();
+  if (!name) throw new UserError("Enter the correct speaker name");
+  const [firstId, secondId] = input.speakerIds;
+  if (!firstId || !secondId || firstId === secondId) {
+    throw new UserError("Choose two different speakers");
+  }
+
+  const rows = await db
+    .select()
+    .from(speakers)
+    .where(and(eq(speakers.teamId, team.id), inArray(speakers.id, [firstId, secondId])));
+  if (rows.length !== 2) throw new UserError("NOT_FOUND");
+
+  const scoreRows = await db
+    .select({
+      ballotId: speakerScores.ballotId,
+      speakerId: speakerScores.speakerId,
+      ghost: speakerScores.ghost,
+      discarded: ballots.discarded,
+    })
+    .from(speakerScores)
+    .innerJoin(ballots, eq(ballots.id, speakerScores.ballotId))
+    .where(inArray(speakerScores.speakerId, [firstId, secondId]));
+  if (
+    speakersClashOnBallot(
+      scoreRows.filter((row) => !row.discarded),
+      firstId,
+      secondId
+    )
+  ) {
+    throw new UserError(
+      "These speakers both spoke on the same ballot, and neither speech was marked as a duplicate"
+    );
+  }
+
+  const keep = rows.find((row) => row.name === name) ?? rows.find((row) => row.id === firstId)!;
+  const drop = rows.find((row) => row.id !== keep.id)!;
+
+  await db
+    .update(speakerScores)
+    .set({ speakerId: keep.id })
+    .where(eq(speakerScores.speakerId, drop.id));
+  if (keep.name !== name) {
+    await db.update(speakers).set({ name }).where(eq(speakers.id, keep.id));
+  }
+  await db.delete(speakers).where(eq(speakers.id, drop.id));
+  await writeAudit({
+    actorId: ctx.userId,
+    action: "speaker.merge",
+    entityType: "speaker",
+    entityId: keep.id,
+    details: { teamId: team.id, kept: keep.id, merged: drop.id, name },
+  });
+  revalidatePath("/admin/teams");
+  revalidatePath(`/admin/teams/${team.id}`);
+  revalidatePath("/admin/records/teams");
+  revalidatePath("/admin/records/speakers");
+  revalidatePath("/coordinator/teams");
+  revalidatePath(`/coordinator/teams/${team.id}`);
+  return { id: keep.id };
 }));
 
 async function assertCanManageTeamTokens(teamId: string) {

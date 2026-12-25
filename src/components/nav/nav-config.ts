@@ -87,6 +87,14 @@ export const adminNav: NavEntry[] = [
     ],
   },
   {
+    title: "Records",
+    icon: "Trophy",
+    children: [
+      { title: "Teams", href: "/admin/records/teams" },
+      { title: "Speakers", href: "/admin/records/speakers" },
+    ],
+  },
+  {
     title: "Setup",
     icon: "Table",
     children: [

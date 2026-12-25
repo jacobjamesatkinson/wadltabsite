@@ -23,6 +23,7 @@ import {
   createPlainFilter,
   FILTER_VARIANTS,
   getIsActiveFilter,
+  getPlainFilterOperator,
   normalizeColumnFilter,
   parseFilterDate,
   stringifyFilterValue,
@@ -328,16 +329,23 @@ function getFilterTest<TFeatures extends TableFeatures, TData extends RowData>(
   filter: ColumnFilter,
 ): RowTest<TFeatures, TData> | null {
   const filterFn = column.getFilterFn?.();
+  const variant = getFilterVariant(column.columnDef.meta);
+  const item = normalizeColumnFilter(filter, variant);
+  const custom =
+    filterFn && !Object.is(filterFn, dataTableFilterFn) ? filterFn : null;
 
-  if (!filter.operator && filterFn && !Object.is(filterFn, dataTableFilterFn)) {
-    const value = filterFn.resolveFilterValue?.(filter.value) ?? filter.value;
-    return (row) => filterFn(row, column.id, value);
+  // Toolbar filters are stored with the default operator. A column filterFn is
+  // the match for that plain filter. A different operator from the filter menu
+  // still uses the shared comparison.
+  if (
+    custom &&
+    (!filter.operator || item.operator === getPlainFilterOperator(variant))
+  ) {
+    if (!getIsActiveFilter(item)) return null;
+    const value = custom.resolveFilterValue?.(filter.value) ?? filter.value;
+    return (row) => custom(row, column.id, value);
   }
 
-  const item = normalizeColumnFilter(
-    filter,
-    getFilterVariant(column.columnDef.meta),
-  );
   if (!getIsActiveFilter(item)) return null;
 
   return (row) => matchesFilter(row.getValue(column.id), item);

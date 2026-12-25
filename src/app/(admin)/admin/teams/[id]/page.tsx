@@ -37,6 +37,7 @@ import { TeamDebates, type TeamDebateRow } from "./team-debates-table";
 import { TeamPrivateLink } from "./team-private-link";
 import { TeamSummary } from "./team-summary";
 import { TeamTabs } from "./team-tabs";
+import { loadSpeakerRecords } from "@/lib/speakers/stats";
 import { SpeakersManager } from "./speakers-manager";
 
 /** "Tue, 7 Mar, 6:15 pm" */
@@ -76,6 +77,7 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
     conflictRows,
     divisionTeams,
     logos,
+    speakerRecords,
   ] = await Promise.all([
     team.institutionId
       ? db.query.institutions.findFirst({
@@ -151,6 +153,7 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
           .where(and(eq(teams.divisionId, team.divisionId), eq(teams.status, "active")))
       : Promise.resolve([]),
     loadLogoUrls(),
+    loadSpeakerRecords(),
   ]);
 
   const debateRows = allDebates.filter(
@@ -338,7 +341,21 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
             />
             <SpeakersManager
               teamId={team.id}
-              speakers={speakerRows.map((s) => ({ id: s.id, name: s.name }))}
+              speakers={speakerRows
+                .map((speaker) => {
+                  const record = speakerRecords.find((row) => row.id === speaker.id);
+                  return {
+                    id: speaker.id,
+                    name: speaker.name,
+                    speeches: record?.speeches ?? 0,
+                    average: record?.average ?? null,
+                    deviation: record?.deviation ?? null,
+                    divisionRank: record?.divisionRank ?? null,
+                    divisionRankOf: record?.divisionRankOf ?? null,
+                    rounds: record?.rounds ?? [],
+                  };
+                })
+                .sort((a, b) => a.name.localeCompare(b.name))}
             />
           </div>
         }

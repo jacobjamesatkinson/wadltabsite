@@ -14,6 +14,7 @@ export function VenueForm({
     id: string;
     name: string;
     address: string | null;
+    mapUrl: string | null;
     status: string;
     rosterDay: string | null;
   };
@@ -23,6 +24,7 @@ export function VenueForm({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(venue?.name ?? "");
   const [address, setAddress] = useState(venue?.address ?? "");
+  const [mapUrl, setMapUrl] = useState(venue?.mapUrl ?? "");
   const [rosterDay, setRosterDay] = useState(venue?.rosterDay ?? "");
   const editing = Boolean(venue);
 
@@ -36,6 +38,7 @@ export function VenueForm({
           if (venue) {
             setName(venue.name);
             setAddress(venue.address ?? "");
+            setMapUrl(venue.mapUrl ?? "");
             setRosterDay(venue.rosterDay ?? "");
           }
         }}
@@ -59,6 +62,7 @@ export function VenueForm({
                   await updateVenue(venue.id, {
                     name,
                     address,
+                    mapUrl,
                     status: venue.status,
                     rosterDay: rosterDay || null,
                   })
@@ -69,12 +73,14 @@ export function VenueForm({
                   await createVenue({
                     name,
                     address,
+                    mapUrl,
                     rosterDay: rosterDay || null,
                   })
                 );
                 message.success("Venue created");
                 setName("");
                 setAddress("");
+                setMapUrl("");
                 setRosterDay("");
               }
               setOpen(false);
@@ -99,6 +105,15 @@ export function VenueForm({
               id="venue-address"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="venue-map-url">Map link</label>
+            <Input
+              id="venue-map-url"
+              value={mapUrl}
+              onChange={(e) => setMapUrl(e.target.value)}
+              placeholder="https://"
             />
           </div>
           <div className="space-y-1">

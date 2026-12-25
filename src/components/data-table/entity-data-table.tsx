@@ -5,6 +5,7 @@ import type { ColumnDef, RowData, SortingState } from "@tanstack/react-table";
 import { BulkDeleteBar } from "@/components/data-table/bulk-delete-bar";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableAdvancedToolbar } from "@/components/data-table/data-table-advanced-toolbar";
+import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { FilterVariant } from "@/lib/data-table-types";
@@ -13,7 +14,12 @@ export type EntityColumn<TData extends RowData> = {
   id: string;
   accessorKey: keyof TData & string;
   label: string;
+  /** Shown in the column header. Defaults to the label. */
+  header?: string | React.ReactElement;
+  /** Fixed column width in pixels. */
+  width?: number;
   variant?: FilterVariant;
+  placeholder?: string;
   cell?: (row: TData) => React.ReactNode;
   enableColumnFilter?: boolean;
   /** Defaults to alphanumeric for text columns so "2" sorts before "10". */
@@ -31,6 +37,8 @@ export function EntityDataTable<TData extends { id: string }>({
   enableRowSelection = false,
   bulkDelete,
   initialSorting,
+  initialColumnVisibility,
+  toolbar = "advanced",
 }: {
   data: TData[];
   columns: EntityColumn<TData>[];
@@ -43,6 +51,9 @@ export function EntityDataTable<TData extends { id: string }>({
     onDelete: (ids: string[]) => Promise<void>;
   };
   initialSorting?: SortingState;
+  initialColumnVisibility?: Record<string, boolean>;
+  /** `inline` matches the public draw filters. `advanced` keeps the Filter menu. */
+  toolbar?: "advanced" | "inline";
 }) {
   const columns = React.useMemo<ColumnDef<DataTableFeatures, TData>[]>(() => {
     const defs: ColumnDef<DataTableFeatures, TData>[] = [];
@@ -52,12 +63,14 @@ export function EntityDataTable<TData extends { id: string }>({
       defs.push({
         id: col.id,
         accessorKey: col.accessorKey,
-        header: col.label,
+        header: () => col.header ?? col.label,
         cell: ({ row }) =>
           col.cell ? col.cell(row.original) : String(row.getValue(col.id) ?? "—"),
         meta: {
           label: col.label,
           variant,
+          width: col.width,
+          placeholder: col.placeholder,
         },
         enableColumnFilter: col.enableColumnFilter ?? true,
         // Prefer natural order for labels like "CCGS 2" before "CCGS 10".
@@ -87,6 +100,7 @@ export function EntityDataTable<TData extends { id: string }>({
     initialState: {
       pagination: { pageIndex: 0, pageSize },
       sorting: initialSorting,
+      columnVisibility: initialColumnVisibility,
     },
   });
 
@@ -105,7 +119,11 @@ export function EntityDataTable<TData extends { id: string }>({
         ) : undefined
       }
     >
-      <DataTableAdvancedToolbar table={table} />
+      {toolbar === "inline" ? (
+        <DataTableToolbar table={table} />
+      ) : (
+        <DataTableAdvancedToolbar table={table} />
+      )}
     </DataTable>
   );
 }

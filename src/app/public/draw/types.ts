@@ -5,6 +5,8 @@ export type PublicDrawRow = {
   venue: string;
   venueId: string | null;
   venueAddress: string;
+  /** Campus or floor-plan map set on the venue. */
+  venueMapUrl: string;
   room: string;
   date: string;
   dateSort: string;
@@ -17,6 +19,9 @@ export type PublicDrawRow = {
   negativeLogo: string | null;
   /** Institution names for either team in the debate (for filtering). */
   institutions: string[];
+  /** Words each team can be found by, including the full institution name. */
+  affirmativeSearch: string;
+  negativeSearch: string;
   adjudicators: string;
   comments: string;
   divisionId: string;

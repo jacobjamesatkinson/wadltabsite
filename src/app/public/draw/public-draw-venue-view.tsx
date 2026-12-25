@@ -2,11 +2,15 @@
 
 import { Button, Card, Input, Select, Table, type TableColumnsType } from "antd";
 import { EmptyNote } from "@/components/empty-note";
-import { useMemo, useState } from "react";
-import { CloseOutlined } from "@ant-design/icons";
+import { useMemo } from "react";
+import { CalendarOutlined, CloseOutlined, EnvironmentOutlined } from "@ant-design/icons";
+import { ByeChip } from "@/components/bye-chip";
 import { ByeComment } from "@/components/bye-comment";
 import { DivisionChip } from "@/components/division-chip";
 import { TeamWithLogo } from "@/components/team-with-logo";
+import { DRAW_SIDE_COLUMN_WIDTH } from "./side-column";
+import type { VenueSortKey } from "@/lib/draw-prefs";
+import { matchesTeamSearch } from "@/lib/teams/display-name";
 import type { PublicDrawRow } from "./types";
 
 function naturalCompare(a: string, b: string) {
@@ -19,7 +23,14 @@ function uniqueOptions(values: string[]) {
     .map((value) => ({ label: value, value }));
 }
 
-type SortKey = "divisionSort" | "room" | "affirmative" | "negative" | "comments";
+type SortKey = VenueSortKey;
+
+function matchesSearch(row: PublicDrawRow, query: string) {
+  return (
+    matchesTeamSearch(row.affirmativeSearch, query) ||
+    matchesTeamSearch(row.negativeSearch, query)
+  );
+}
 
 function MultiFilter({
   title,
@@ -53,10 +64,18 @@ function MultiFilter({
  * Filters for the venue view, plus the venues that still have debates under them
  * (in debate-night order), so searching for a team leads to its venue.
  */
-export function useVenueDraw(rows: PublicDrawRow[]) {
-  const [divisions, setDivisions] = useState<string[]>([]);
-  const [institutions, setInstitutions] = useState<string[]>([]);
-  const [teamQuery, setTeamQuery] = useState("");
+export function useVenueDraw(
+  rows: PublicDrawRow[],
+  filters: {
+    divisions: string[];
+    institutions: string[];
+    teamQuery: string;
+    setDivisions: (next: string[]) => void;
+    setInstitutions: (next: string[]) => void;
+    setTeamQuery: (next: string) => void;
+  }
+) {
+  const { divisions, institutions, teamQuery } = filters;
 
   const divisionOptions = useMemo(() => {
     const byName = new Map<string, number>();
@@ -77,10 +96,16 @@ export function useVenueDraw(rows: PublicDrawRow[]) {
   );
 
   const venues = useMemo(() => {
-    const q = teamQuery.trim().toLowerCase();
     const map = new Map<
       string,
-      { name: string; address: string; date: string; dateSort: string; rows: PublicDrawRow[] }
+      {
+        name: string;
+        address: string;
+        mapUrl: string;
+        date: string;
+        dateSort: string;
+        rows: PublicDrawRow[];
+      }
     >();
 
     for (const row of rows) {
@@ -88,13 +113,14 @@ export function useVenueDraw(rows: PublicDrawRow[]) {
       if (institutions.length && !row.institutions.some((name) => institutions.includes(name))) {
         continue;
       }
-      if (q && !`${row.affirmative} ${row.negative}`.toLowerCase().includes(q)) continue;
+      if (!matchesSearch(row, teamQuery)) continue;
 
       let venue = map.get(row.venue);
       if (!venue) {
         venue = {
           name: row.venue,
           address: row.venueAddress,
+          mapUrl: row.venueMapUrl,
           date: row.date,
           dateSort: row.dateSort,
           rows: [],
@@ -102,6 +128,7 @@ export function useVenueDraw(rows: PublicDrawRow[]) {
         map.set(row.venue, venue);
       } else {
         if (!venue.address && row.venueAddress) venue.address = row.venueAddress;
+        if (!venue.mapUrl && row.venueMapUrl) venue.mapUrl = row.venueMapUrl;
         // Prefer a real roster-derived date over blank; otherwise keep the first.
         if ((!venue.dateSort || venue.date === "—") && row.dateSort) {
           venue.date = row.date;
@@ -121,13 +148,13 @@ export function useVenueDraw(rows: PublicDrawRow[]) {
   return {
     venues,
     divisions,
-    setDivisions,
+    setDivisions: filters.setDivisions,
     divisionOptions,
     institutions,
-    setInstitutions,
+    setInstitutions: filters.setInstitutions,
     institutionOptions,
     teamQuery,
-    setTeamQuery,
+    setTeamQuery: filters.setTeamQuery,
   };
 }
 
@@ -138,14 +165,18 @@ export function PublicDrawVenueView({
   draw,
   venue,
   hideInstitutionFilter,
+  sortKey,
+  sortDesc,
+  onSort,
 }: {
   draw: VenueDraw;
   /** The venue on show; undefined when nothing matches the filters. */
   venue: VenueDraw["venues"][number] | undefined;
   hideInstitutionFilter?: boolean;
+  sortKey: SortKey;
+  sortDesc: boolean;
+  onSort: (key: SortKey, desc: boolean) => void;
 }) {
-  const [sortKey, setSortKey] = useState<SortKey>("room");
-  const [sortDesc, setSortDesc] = useState(false);
 
   const slots = useMemo(() => {
     const map = new Map<string, { sort: number; label: string; rows: PublicDrawRow[] }>();
@@ -187,20 +218,27 @@ export function PublicDrawVenueView({
     {
       key: "affirmative",
       title: "Affirmative",
+      width: DRAW_SIDE_COLUMN_WIDTH,
       render: (_, row) => (
         <TeamWithLogo logo={row.affirmativeLogo} reserve={hasLogos}>
-          {row.affirmative}
+          <span className="whitespace-nowrap">{row.affirmative}</span>
         </TeamWithLogo>
       ),
     },
     {
       key: "negative",
       title: "Negative",
-      render: (_, row) => (
-        <TeamWithLogo logo={row.negativeLogo} reserve={hasLogos}>
-          {row.negative}
-        </TeamWithLogo>
-      ),
+      width: DRAW_SIDE_COLUMN_WIDTH,
+      render: (_, row) =>
+        row.bye ? (
+          <TeamWithLogo logo={null} reserve={hasLogos}>
+            <ByeChip />
+          </TeamWithLogo>
+        ) : (
+          <TeamWithLogo logo={row.negativeLogo} reserve={hasLogos}>
+            <span className="whitespace-nowrap">{row.negative}</span>
+          </TeamWithLogo>
+        ),
     },
     {
       key: "comments",
@@ -219,9 +257,11 @@ export function PublicDrawVenueView({
 
   const hasFilters =
     draw.divisions.length > 0 || draw.institutions.length > 0 || draw.teamQuery.trim();
-  const meta = [venue?.date !== "—" ? venue?.date : null, venue?.address]
-    .filter(Boolean)
-    .join(", ");
+  const date = venue?.date && venue.date !== "—" ? venue.date : "";
+  const mapsHref = venue?.address
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue.address)}`
+    : "";
+  const venueMapHref = venue?.mapUrl && /^https?:\/\//i.test(venue.mapUrl) ? venue.mapUrl : "";
 
   return (
     <div className="space-y-4">
@@ -269,9 +309,32 @@ export function PublicDrawVenueView({
           styles={{ body: { padding: "0 16px 16px" } }}
           title={
             <div className="py-3 whitespace-normal">
-              <h2 className="text-lg font-semibold">{venue.name}</h2>
-              {meta ? (
-                <p className="text-sm font-normal text-muted-foreground">{meta}</p>
+              <h2 className="text-2xl font-semibold">{venue.name}</h2>
+              {date ? (
+                <p className="mt-1 flex items-center gap-2 text-sm font-normal text-muted-foreground">
+                  <CalendarOutlined aria-hidden />
+                  <span>{date}</span>
+                </p>
+              ) : null}
+              {venue.address || venueMapHref ? (
+                <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-normal">
+                  {venue.address ? (
+                    <a
+                      href={mapsHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2"
+                    >
+                      <EnvironmentOutlined aria-hidden />
+                      {venue.address}
+                    </a>
+                  ) : null}
+                  {venueMapHref ? (
+                    <a href={venueMapHref} target="_blank" rel="noreferrer">
+                      Venue map
+                    </a>
+                  ) : null}
+                </p>
               ) : null}
             </div>
           }
@@ -286,11 +349,11 @@ export function PublicDrawVenueView({
                 columns={columns}
                 dataSource={slot.rows}
                 pagination={false}
+                tableLayout="fixed"
                 scroll={{ x: 640 }}
                 onChange={(_pagination, _filters, sorter) => {
                   if (Array.isArray(sorter) || !sorter.columnKey) return;
-                  setSortKey(sorter.columnKey as SortKey);
-                  setSortDesc(sorter.order === "descend");
+                  onSort(sorter.columnKey as SortKey, sorter.order === "descend");
                 }}
               />
             </div>

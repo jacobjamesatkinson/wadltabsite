@@ -70,8 +70,8 @@ export function SiteSearch() {
     >
       <Input
         prefix={<SearchOutlined className="me-1 text-muted-foreground!" />}
-        placeholder="Search teams, adjudicators, venues"
-        aria-label="Search teams, adjudicators and venues"
+        placeholder="Search anything"
+        aria-label="Search anything"
         className="h-8 border-border! text-[13px]!"
       />
     </AutoComplete>

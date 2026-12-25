@@ -71,11 +71,13 @@ function useDropTarget(onDrop: (from: SeatRef) => void) {
 export function DebateCard({
   cell,
   notes,
+  roomRank,
   time,
   actions,
 }: {
   cell: AllocationCell;
   notes: RoomNotes;
+  roomRank: number | null;
   time: string;
   actions: CardActions;
 }) {
@@ -87,7 +89,7 @@ export function DebateCard({
   const missingPanellists = hasChair(cell) ? Math.max(0, actions.panelSize - judgeCount(cell)) : 0;
   const details = [
     cell.division,
-    cell.strength === null ? null : `team average ${cell.strength.toFixed(1)}`,
+    roomRank == null ? null : `room rk ${roomRank}`,
   ].filter(Boolean);
 
   return (
@@ -138,16 +140,45 @@ export function DebateCard({
         />
       </div>
 
-      <div className="flex flex-col gap-1">
-        {!hasChair(cell) ? (
-          <EmptySeat role="chair" onClick={() => actions.onAdd(cell, "chair")} />
+      <div className="flex items-center gap-1.5">
+        <div className="min-w-0 flex-1">
+          {!hasChair(cell) ? (
+            <EmptySeat role="chair" onClick={() => actions.onAdd(cell, "chair")} />
+          ) : (
+            cell.seats
+              .filter((seat) => seat.role === "chair")
+              .map((seat) => (
+                <SeatButton key={seat.adjudicatorId} cell={cell} seat={seat} actions={actions} />
+              ))
+          )}
+        </div>
+        {cell.seats.some((seat) => seat.role !== "chair") || missingPanellists > 0 ? (
+          <div className="flex shrink-0 items-center gap-1">
+            {cell.seats
+              .filter((seat) => seat.role !== "chair")
+              .map((seat) => (
+                <SeatButton
+                  key={seat.adjudicatorId}
+                  cell={cell}
+                  seat={seat}
+                  actions={actions}
+                  profileOnly
+                />
+              ))}
+            {Array.from({ length: missingPanellists }, (_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label="Add panellist"
+                title="Add panellist"
+                onClick={() => actions.onAdd(cell, "panellist")}
+                className="flex size-8 cursor-pointer items-center justify-center rounded-full border border-dashed border-[#b8b8b8] text-muted-foreground transition-colors hover:border-foreground hover:bg-primary hover:text-foreground"
+              >
+                <PlusOutlined className="text-xs" />
+              </button>
+            ))}
+          </div>
         ) : null}
-        {cell.seats.map((seat) => (
-          <SeatButton key={seat.adjudicatorId} cell={cell} seat={seat} actions={actions} />
-        ))}
-        {Array.from({ length: missingPanellists }, (_, i) => (
-          <EmptySeat key={i} role="panellist" onClick={() => actions.onAdd(cell, "panellist")} />
-        ))}
       </div>
 
       {notes.problems.map((text) => (
@@ -183,15 +214,18 @@ function SeatButton({
   cell,
   seat,
   actions,
+  profileOnly = false,
 }: {
   cell: AllocationCell;
   seat: AllocationSeat;
   actions: CardActions;
+  /** Panellists sit beside the chair as a profile photo, with the name on hover. */
+  profileOnly?: boolean;
 }) {
   const ref: SeatRef = { debateId: cell.debateId, adjudicatorId: seat.adjudicatorId };
   const drop = useDropTarget((from) => actions.onDropOnSeat(from, ref));
   const adj = actions.adjudicators.get(seat.adjudicatorId);
-  const chair = seat.role === "chair";
+  const role = ROLE_LABELS[seat.role].toLowerCase();
   return (
     <button
       type="button"
@@ -202,26 +236,30 @@ function SeatButton({
       }}
       {...drop.props}
       onClick={() => actions.onOpenSeat(cell, seat)}
-      aria-label={`Change ${seat.name}, ${ROLE_LABELS[seat.role].toLowerCase()}`}
+      aria-label={`Change ${seat.name}, ${role}`}
+      title={profileOnly ? `${seat.name}, ${role}` : undefined}
       className={cn(
-        "flex w-full min-w-0 cursor-grab items-center gap-2 rounded-lg px-1.5 text-left outline-2 outline-transparent transition-colors hover:bg-subtle active:cursor-grabbing",
-        chair ? "h-9 bg-muted" : "h-7",
+        "flex min-w-0 cursor-grab items-center outline-2 outline-transparent transition-colors active:cursor-grabbing",
+        profileOnly
+          ? "size-8 justify-center rounded-full hover:bg-subtle"
+          : "h-9 w-full gap-2 rounded-lg bg-muted px-1.5 text-left hover:bg-subtle",
         drop.over && "bg-primary! outline-foreground"
       )}
     >
-      <PersonAvatar name={seat.name} photoUrl={adj?.photoUrl} size={chair ? 26 : 20} />
-      <span className={cn("min-w-0 truncate text-[13px]", chair && "font-semibold")}>{seat.name}</span>
-      {!chair ? (
-        <span className="shrink-0 text-xs text-muted-foreground">{ROLE_LABELS[seat.role]}</span>
-      ) : null}
-      {adj?.rating != null ? (
-        <span
-          className="ml-auto shrink-0 text-xs font-medium tabular-nums"
-          title={`Rated ${adj.rating} out of 100`}
-        >
-          {adj.rating}
-        </span>
-      ) : null}
+      <PersonAvatar name={seat.name} photoUrl={adj?.photoUrl} size={26} />
+      {profileOnly ? null : (
+        <>
+          <span className="min-w-0 truncate text-[13px] font-semibold">{seat.name}</span>
+          {adj?.rating != null ? (
+            <span
+              className="ml-auto shrink-0 text-xs font-medium tabular-nums"
+              title={`Rated ${adj.rating} out of 100`}
+            >
+              {adj.rating}
+            </span>
+          ) : null}
+        </>
+      )}
     </button>
   );
 }

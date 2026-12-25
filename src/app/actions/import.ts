@@ -490,6 +490,7 @@ async function importVenues(
         id,
         name: name.trim(),
         address: address || null,
+        mapUrl: null,
         rosterDay,
         status: "active",
         floorPlan: null,

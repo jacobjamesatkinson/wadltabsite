@@ -21,6 +21,7 @@ export default async function VenuesPage() {
           id: v.id,
           name: v.name,
           address: v.address,
+          mapUrl: v.mapUrl,
           status: v.status,
           rosterDay: v.rosterDay,
         }))}

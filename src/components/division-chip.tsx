@@ -20,13 +20,21 @@ export function chipLabelColor(hex: string | null | undefined): string {
   return luminance > 0.55 ? "#1f1d14" : "#ffffff";
 }
 
-export function DivisionChip({ name, color }: { name: string; color?: string | null }) {
+export function DivisionChip({
+  name,
+  color,
+  className,
+}: {
+  name: string;
+  color?: string | null;
+  className?: string;
+}) {
   if (!name || name === "—") {
     return <span className="text-muted-foreground">—</span>;
   }
   return (
     <Tag
-      className="me-0! py-px! leading-4!"
+      className={`me-0! py-px! leading-4! ${className ?? ""}`}
       style={
         color
           ? {

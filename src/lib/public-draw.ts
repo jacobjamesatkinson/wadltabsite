@@ -23,7 +23,7 @@ import {
 } from "@/lib/roster/dates";
 import { panelNames } from "@/lib/adjudicators/roles";
 import { loadLogoUrls } from "@/lib/institution-logos";
-import { formatTeamDisplayName } from "@/lib/teams/display-name";
+import { formatTeamDisplayName, teamSearchText } from "@/lib/teams/display-name";
 import { formatTimeslotTime } from "@/lib/timeslots/format";
 
 export async function loadPublicDrawData() {
@@ -89,6 +89,11 @@ export async function loadPublicDrawData() {
       t.institutionId ? institutionMap.get(t.institutionId)?.name ?? null : null,
     ])
   );
+  const searchOf = (teamId: string | null, display: string) => {
+    const team = teamId ? teamMap.get(teamId) : undefined;
+    const institution = team?.institutionId ? institutionMap.get(team.institutionId) : undefined;
+    return teamSearchText(display, team, institution);
+  };
   const teamLogo = new Map(
     teamRows.map((t) => [t.id, t.institutionId ? logos.get(t.institutionId) : undefined])
   );
@@ -121,11 +126,13 @@ export async function loadPublicDrawData() {
       venueRow?.rosterDay ??
       (isRosterDay(addressRaw) ? addressRaw : null);
     const venueAddress = isRosterDay(addressRaw) ? "" : addressRaw;
+    const venueMapUrl = venueRow?.mapUrl?.trim() || "";
     const debateDate = venueDebateDate(round?.date ?? null, rosterDay);
     return {
       venue,
       venueId: d.venueId,
       venueAddress,
+      venueMapUrl,
       date: debateDate ? formatDisplayDate(debateDate) : "—",
       dateSort: debateDate ? formatLocalDate(debateDate) : "",
       timeslot: slot ? formatTimeslotTime(slot.startsAt) : "—",
@@ -157,6 +164,8 @@ export async function loadPublicDrawData() {
       affirmativeLogo: (d.affirmativeTeamId && teamLogo.get(d.affirmativeTeamId)) || null,
       negativeLogo: (d.negativeTeamId && teamLogo.get(d.negativeTeamId)) || null,
       institutions: [...new Set(institutionsForDebate)],
+      affirmativeSearch: searchOf(d.affirmativeTeamId, d.affirmativeTeamName ?? ""),
+      negativeSearch: searchOf(d.negativeTeamId, d.negativeTeamName ?? ""),
       adjudicators: panelNames(adjsByDebate.get(d.id) ?? [], { judgesOnly: true }) || "—",
       comments: d.notes?.trim() || "—",
     };
@@ -183,6 +192,8 @@ export async function loadPublicDrawData() {
         affirmativeLogo: teamLogo.get(team.id) ?? null,
         negativeLogo: null,
         institutions: institution ? [institution.name] : [],
+        affirmativeSearch: teamSearchText(formatTeamDisplayName(team, institution), team, institution),
+        negativeSearch: "",
         adjudicators: "—",
         comments: "Bye debate",
       },

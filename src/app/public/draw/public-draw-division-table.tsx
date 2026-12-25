@@ -4,10 +4,14 @@ import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar";
+import { ByeChip } from "@/components/bye-chip";
 import { ByeComment } from "@/components/bye-comment";
 import { TeamWithLogo } from "@/components/team-with-logo";
 import { useDataTable } from "@/hooks/use-data-table";
 import type { DataTableFeatures } from "@/lib/data-table-features";
+import type { DivisionSortKey } from "@/lib/draw-prefs";
+import { matchesTeamSearch } from "@/lib/teams/display-name";
+import { DRAW_SIDE_COLUMN_WIDTH } from "./side-column";
 import type { PublicDrawRow } from "./types";
 
 function uniqueOptions(values: string[]) {
@@ -16,14 +20,42 @@ function uniqueOptions(values: string[]) {
     .map((value) => ({ label: value, value }));
 }
 
+function selected(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(String) : [];
+}
+
+export type DivisionTableState = {
+  venues: string[];
+  dates: string[];
+  timeslots: string[];
+  institutions: string[];
+  search: string;
+  sorting: Array<{ id: DivisionSortKey; desc: boolean }>;
+  hidden: string[];
+};
+
+const SORTS = new Set<DivisionSortKey>([
+  "venue",
+  "date",
+  "timeslot",
+  "room",
+  "affirmative",
+  "negative",
+  "comments",
+]);
+
 export function PublicDrawDivisionTable({
   rows,
   ariaLabel,
-  idPrefix,
+  state,
+  onState,
+  hideInstitutionFilter,
 }: {
   rows: PublicDrawRow[];
   ariaLabel: string;
-  idPrefix: string;
+  state: DivisionTableState;
+  onState: (next: DivisionTableState) => void;
+  hideInstitutionFilter?: boolean;
 }) {
   const venueOptions = React.useMemo(() => uniqueOptions(rows.map((r) => r.venue)), [rows]);
   const dateOptions = React.useMemo(
@@ -34,98 +66,105 @@ export function PublicDrawDivisionTable({
     [rows]
   );
   const timeslotOptions = React.useMemo(() => uniqueOptions(rows.map((r) => r.timeslot)), [rows]);
+  const institutionOptions = React.useMemo(
+    () => uniqueOptions(rows.flatMap((r) => r.institutions)),
+    [rows]
+  );
 
   const hasLogos = rows.some((r) => r.affirmativeLogo || r.negativeLogo);
 
-  const columns = React.useMemo<ColumnDef<DataTableFeatures, PublicDrawRow>[]>(
-    () => [
+  const columns = React.useMemo<ColumnDef<DataTableFeatures, PublicDrawRow>[]>(() => {
+    const list: ColumnDef<DataTableFeatures, PublicDrawRow>[] = [
       {
-        id: `${idPrefix}-venue`,
+        id: "venue",
         accessorKey: "venue",
         header: "Venue",
-        meta: {
-          label: "Venue",
-          variant: "multiSelect",
-          options: venueOptions,
-        },
+        meta: { label: "Venue", variant: "multiSelect", options: venueOptions },
         enableColumnFilter: true,
       },
       {
-        id: `${idPrefix}-date`,
+        id: "date",
         accessorKey: "date",
         header: "Date",
         sortFn: (a: { original: PublicDrawRow }, b: { original: PublicDrawRow }) =>
-          (a.original.dateSort || "9999-99-99").localeCompare(
-            b.original.dateSort || "9999-99-99"
-          ) || a.original.date.localeCompare(b.original.date),
-        meta: {
-          label: "Date",
-          variant: "multiSelect",
-          options: dateOptions,
-        },
+          (a.original.dateSort || "9999-99-99").localeCompare(b.original.dateSort || "9999-99-99") ||
+          a.original.date.localeCompare(b.original.date),
+        meta: { label: "Date", variant: "multiSelect", options: dateOptions },
         enableColumnFilter: true,
       },
       {
-        id: `${idPrefix}-timeslot`,
+        id: "timeslot",
         accessorKey: "timeslot",
         header: "Timeslot",
         sortFn: (a: { original: PublicDrawRow }, b: { original: PublicDrawRow }) =>
           a.original.timeslotSort - b.original.timeslotSort ||
           a.original.timeslot.localeCompare(b.original.timeslot),
-        meta: {
-          label: "Timeslot",
-          variant: "multiSelect",
-          options: timeslotOptions,
-        },
+        meta: { label: "Timeslot", variant: "multiSelect", options: timeslotOptions },
         enableColumnFilter: true,
       },
       {
-        id: `${idPrefix}-room`,
+        id: "room",
         accessorKey: "room",
         header: "Room",
         meta: { label: "Room", variant: "text" },
         enableColumnFilter: false,
       },
+      ...(hideInstitutionFilter
+        ? []
+        : [
+            {
+              id: "institution",
+              accessorFn: (row: PublicDrawRow) => row.institutions.join(", "),
+              header: "Institution",
+              filterFn: (row: { original: PublicDrawRow }, _columnId: string, filterValue: unknown) => {
+                const names = selected(filterValue);
+                return names.length === 0 || row.original.institutions.some((name) => names.includes(name));
+              },
+              meta: { label: "Institution", variant: "multiSelect" as const, options: institutionOptions },
+              enableColumnFilter: true,
+              enableHiding: false,
+              enableSorting: false,
+            },
+          ]),
       {
-        id: `${idPrefix}-affirmative`,
+        id: "affirmative",
         accessorKey: "affirmative",
         header: "Affirmative",
         cell: ({ row }) => (
           <TeamWithLogo logo={row.original.affirmativeLogo} reserve={hasLogos}>
-            {row.original.affirmative}
+            <span className="whitespace-nowrap">{row.original.affirmative}</span>
           </TeamWithLogo>
         ),
-        filterFn: (row, _columnId, filterValue) => {
-          const q = String(filterValue ?? "")
-            .trim()
-            .toLowerCase();
-          if (!q) return true;
-          return (
-            row.original.affirmative.toLowerCase().includes(q) ||
-            row.original.negative.toLowerCase().includes(q)
-          );
-        },
+        filterFn: (row, _columnId, filterValue) =>
+          matchesTeamSearch(row.original.affirmativeSearch, String(filterValue ?? "")) ||
+          matchesTeamSearch(row.original.negativeSearch, String(filterValue ?? "")),
         meta: {
           label: "Affirmative",
           variant: "text",
           placeholder: "Search teams…",
+          width: DRAW_SIDE_COLUMN_WIDTH,
         },
         enableColumnFilter: true,
       },
       {
-        id: `${idPrefix}-negative`,
+        id: "negative",
         accessorKey: "negative",
         header: "Negative",
-        cell: ({ row }) => (
-          <TeamWithLogo logo={row.original.negativeLogo} reserve={hasLogos}>
-            {row.original.negative}
-          </TeamWithLogo>
-        ),
-        meta: { label: "Negative", variant: "text" },
+        cell: ({ row }) =>
+          row.original.bye ? (
+            <TeamWithLogo logo={null} reserve={hasLogos}>
+              <ByeChip />
+            </TeamWithLogo>
+          ) : (
+            <TeamWithLogo logo={row.original.negativeLogo} reserve={hasLogos}>
+              <span className="whitespace-nowrap">{row.original.negative}</span>
+            </TeamWithLogo>
+          ),
+        meta: { label: "Negative", variant: "text", width: DRAW_SIDE_COLUMN_WIDTH },
         enableColumnFilter: false,
       },
       {
-        id: `${idPrefix}-comments`,
+        id: "comments",
         accessorKey: "comments",
         header: "Comments",
         cell: ({ row }) => (
@@ -140,27 +179,68 @@ export function PublicDrawDivisionTable({
         meta: { label: "Comments", variant: "text" },
         enableColumnFilter: false,
       },
-    ],
-    [idPrefix, venueOptions, dateOptions, timeslotOptions, hasLogos]
-  );
+    ];
+    return list;
+  }, [
+    venueOptions,
+    dateOptions,
+    timeslotOptions,
+    institutionOptions,
+    hasLogos,
+    hideInstitutionFilter,
+  ]);
+
+  const initialFilters = [
+    state.venues.length ? { id: "venue", value: state.venues } : null,
+    state.dates.length ? { id: "date", value: state.dates } : null,
+    state.timeslots.length ? { id: "timeslot", value: state.timeslots } : null,
+    !hideInstitutionFilter && state.institutions.length
+      ? { id: "institution", value: state.institutions }
+      : null,
+    state.search ? { id: "affirmative", value: state.search } : null,
+  ].filter((item) => item !== null);
 
   const { table } = useDataTable({
     mode: "client",
+    syncUrl: false,
     data: rows,
     columns,
     getRowId: (row) => row.id,
-    queryKeys: {
-      page: `${idPrefix}-page`,
-      perPage: `${idPrefix}-perPage`,
-      sort: `${idPrefix}-sort`,
-      joinOperator: `${idPrefix}-join`,
-    },
     initialState: {
-      sorting: [{ id: `${idPrefix}-timeslot`, desc: false }],
-      // Effectively unlimited — show the full draw without paging
+      sorting: state.sorting,
+      columnFilters: initialFilters,
+      columnVisibility: {
+        institution: false,
+        ...Object.fromEntries(state.hidden.map((id) => [id, false])),
+      },
       pagination: { pageIndex: 0, pageSize: Number.MAX_SAFE_INTEGER },
     },
   });
+
+  const filters = table.state.columnFilters;
+  const sorting = table.state.sorting;
+  const visibility = table.state.columnVisibility;
+  const latest = React.useRef(state);
+  latest.current = state;
+
+  React.useEffect(() => {
+    const value = (id: string) => filters.find((filter) => filter.id === id)?.value;
+    const next: DivisionTableState = {
+      venues: selected(value("venue")),
+      dates: selected(value("date")),
+      timeslots: selected(value("timeslot")),
+      institutions: hideInstitutionFilter ? latest.current.institutions : selected(value("institution")),
+      search: typeof value("affirmative") === "string" ? String(value("affirmative")) : "",
+      sorting: sorting
+        .filter((item) => SORTS.has(item.id as DivisionSortKey))
+        .map((item) => ({ id: item.id as DivisionSortKey, desc: item.desc })),
+      hidden: ["venue", "date", "timeslot", "room", "affirmative", "negative", "comments"].filter(
+        (id) => visibility[id] === false
+      ),
+    };
+    const prev = latest.current;
+    if (JSON.stringify(next) !== JSON.stringify(prev)) onState(next);
+  }, [filters, sorting, visibility, hideInstitutionFilter, onState]);
 
   return (
     <DataTable table={table} aria-label={ariaLabel} pagination={false}>

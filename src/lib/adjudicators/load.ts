@@ -18,6 +18,7 @@ import {
 } from "@/db/schema";
 import { UserError } from "@/lib/action";
 import { formatLocalDate, venueDebateDate } from "@/lib/roster/dates";
+import { loadLogoUrls } from "@/lib/institution-logos";
 import { teamAverages } from "@/lib/teams/record";
 import { loadPhotoUrls } from "./photos";
 import { sortPanel, toRole, type AdjRole } from "./roles";
@@ -56,11 +57,14 @@ export type AllocationCell = {
   negative: string | null;
   affirmativeTeamId: string | null;
   negativeTeamId: string | null;
+  affirmativeLogo: string | null;
+  negativeLogo: string | null;
   institutionIds: string[];
   /** The two teams' average scores, averaged. Null when neither has a confirmed result. */
   strength: number | null;
   bracket: number;
   division: string | null;
+  divisionChipColor: string | null;
   seats: AllocationSeat[];
 };
 
@@ -125,6 +129,7 @@ export async function loadAllocationData(roundId: string): Promise<AllocationDat
     allDebates,
     confirmedBallots,
     photos,
+    logos,
   ] = await Promise.all([
     db
       .select()
@@ -152,9 +157,14 @@ export async function loadAllocationData(roundId: string): Promise<AllocationDat
       .from(ballots)
       .where(and(eq(ballots.status, "accepted"), eq(ballots.discarded, false))),
     loadPhotoUrls(),
+    loadLogoUrls(),
   ]);
 
-  const divisionName = new Map(divisionRows.map((d) => [d.id, d.name]));
+  const divisionById = new Map(divisionRows.map((d) => [d.id, d]));
+  const logoOf = (teamId: string | null) => {
+    const institutionId = teamId ? teamMap.get(teamId)?.institutionId : null;
+    return institutionId ? (logos.get(institutionId) ?? null) : null;
+  };
   const userName = new Map(users.map((u) => [u.id, u.name]));
   const profileName = new Map(profiles.map((p) => [p.id, userName.get(p.userId) ?? p.id]));
   const teamMap = new Map(teamRows.map((t) => [t.id, t]));
@@ -201,12 +211,17 @@ export async function loadAllocationData(roundId: string): Promise<AllocationDat
             negative: d.negativeTeamName,
             affirmativeTeamId: d.affirmativeTeamId,
             negativeTeamId: d.negativeTeamId,
+            affirmativeLogo: logoOf(d.affirmativeTeamId),
+            negativeLogo: logoOf(d.negativeTeamId),
             institutionIds: teamIds.flatMap((id) => (id && teamMap.get(id)?.institutionId) || []),
             strength: scores.length
               ? scores.reduce((sum, n) => sum + n, 0) / scores.length
               : null,
             bracket: d.bracket ?? 0,
-            division: d.divisionId ? (divisionName.get(d.divisionId) ?? null) : null,
+            division: d.divisionId ? (divisionById.get(d.divisionId)?.name ?? null) : null,
+            divisionChipColor: d.divisionId
+              ? (divisionById.get(d.divisionId)?.chipColor ?? null)
+              : null,
             seats: sortPanel(seatsByDebate.get(d.id) ?? []),
           };
         });

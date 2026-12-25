@@ -49,10 +49,13 @@ function build(people: AllocationAdjudicator[], cells: CellInput[], panelSize = 
     negative: `${id} neg`,
     affirmativeTeamId: `${id}-aff`,
     negativeTeamId: `${id}-neg`,
+    affirmativeLogo: null,
+    negativeLogo: null,
     institutionIds: [],
     strength: strength ?? null,
     bracket: 0,
     division: null,
+    divisionChipColor: null,
     seats: [],
   }));
   const empty: AllocationData = {

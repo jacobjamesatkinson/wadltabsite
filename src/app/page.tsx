@@ -1,9 +1,11 @@
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+import { cookies } from "next/headers";
 import { loadPublicDrawData } from "@/lib/public-draw";
 import { PublicDrawListings } from "@/app/public/draw/public-draw-listings";
 import { SiteTopBar } from "@/components/site-top-bar";
+import { DRAW_PREFS_COOKIE, parseDrawPrefs } from "@/lib/draw-prefs";
 
 export default async function HomePage({
   searchParams,
@@ -11,7 +13,8 @@ export default async function HomePage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const { rows, roundMenus } = await loadPublicDrawData();
+  const [{ rows, roundMenus }, jar] = await Promise.all([loadPublicDrawData(), cookies()]);
+  const prefs = parseDrawPrefs(jar.get(DRAW_PREFS_COOKIE)?.value);
 
   return (
     <>
@@ -21,6 +24,7 @@ export default async function HomePage({
         rows={rows}
         roundMenus={roundMenus}
         currentRound={sp.round}
+        prefs={prefs}
       />
     </main>
     </>

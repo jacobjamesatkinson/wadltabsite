@@ -320,6 +320,8 @@ export const venues = pgTable("venues", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   address: text("address"),
+  /** Campus or floor-plan map shown on the public draw. */
+  mapUrl: text("map_url"),
   /** Which night this venue hosts on the two-week roster (e.g. Monday A). */
   rosterDay: text("roster_day"),
   status: text("status").notNull().default("active"),

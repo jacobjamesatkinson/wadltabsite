@@ -169,6 +169,39 @@ export function compareFit(a: Fit, b: Fit): number {
   );
 }
 
+const roomKey = (cell: AllocationCell) => cell.roomId ?? `label:${cell.roomLabel}`;
+
+/**
+ * Rank each room in a venue by the total of its debate scores.
+ * The highest total is 1. Rooms with no scores are left out. Equal totals share a rank.
+ */
+export function roomRanks(cells: AllocationCell[]): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const cell of cells) {
+    if (cell.strength == null) continue;
+    const key = roomKey(cell);
+    totals.set(key, (totals.get(key) ?? 0) + cell.strength);
+  }
+  const ordered = [...totals.entries()].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], undefined, { numeric: true })
+  );
+  const ranks = new Map<string, number>();
+  let rank = 0;
+  let seen = 0;
+  let previous: number | null = null;
+  for (const [key, total] of ordered) {
+    seen += 1;
+    if (previous == null || total !== previous) rank = seen;
+    ranks.set(key, rank);
+    previous = total;
+  }
+  return ranks;
+}
+
+export function roomRankOf(cell: AllocationCell, ranks: Map<string, number>) {
+  return ranks.get(roomKey(cell)) ?? null;
+}
+
 /** Strongest room first; rooms without scores follow, by win bracket and then room name. */
 export function compareStrength(a: AllocationCell, b: AllocationCell): number {
   return (

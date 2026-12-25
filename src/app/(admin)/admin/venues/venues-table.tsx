@@ -22,6 +22,7 @@ export type VenueHeader = {
   id: string;
   name: string;
   address: string | null;
+  mapUrl: string | null;
   status: string;
   rosterDay: string | null;
 };
